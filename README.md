@@ -146,5 +146,10 @@ own network access.
 - Servers that neither register apps by themselves nor accept a public client ID are not supported.
 - Agents that set `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or another config location are not detected.
 
-See [ROADMAP.md](ROADMAP.md) for what comes next, and
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the icons and logos the app uses.
+See [ROADMAP.md](ROADMAP.md) for what comes next.
+
+## License
+
+Copyright 2026 Lucas Maciel. Licensed under the [Apache License 2.0](LICENSE).
+
+The icons and logos have their own terms: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
