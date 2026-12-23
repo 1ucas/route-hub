@@ -1,0 +1,150 @@
+# MCPHub
+
+A native macOS app that connects to your MCPs once and shares them with every coding agent.
+Set up an MCP and sign in to it here. Claude Code, Codex and OpenCode then use that same connection.
+
+Free, with no paid plan, no account and no telemetry.
+
+## Requirements
+
+- macOS 15 or later, with room for a window of 1280 by 720
+- Xcode 26.2 or later to build
+
+## Build
+
+Open `MCPHub.xcodeproj` and run the `MCPHub` scheme, or:
+
+```bash
+xcodebuild -project MCPHub.xcodeproj -scheme MCPHub -configuration Release -derivedDataPath .build/app build
+```
+
+The app is then in `.build/app/Build/Products/Release`. Move it to `/Applications` before you turn
+on an agent: agents store the path of the app.
+
+### Signing
+
+macOS gives the Keychain only to apps signed with a team. Without one, the app works, says so, and
+keeps sign-ins and API keys in memory until it quits.
+
+To sign, copy `Config/Signing.example.xcconfig` to `Config/Signing.local.xcconfig` and enter your
+team ID. Git ignores the copy. Xcode creates the provisioning profile the first time: with an
+account in Xcode, build from it, or add `-allowProvisioningUpdates` to the command above.
+
+### Tests
+
+```bash
+swift test --package-path MCPHubCore
+```
+
+The tests use temporary folders, memory in place of the Keychain, and servers on this Mac. They do
+not read or change your agents' configs.
+
+### Development runs
+
+`MCPHUB_HOME` replaces the home folder for the app and the connector. The app then has its own
+data, edits only the configs under that folder, and does not use the Keychain:
+
+```bash
+open -n --env MCPHUB_HOME=/tmp/mcphub .build/app/Build/Products/Release/MCPHub.app
+```
+
+Keep the path short. macOS limits the path of a socket to 103 bytes.
+
+## Use
+
+- **Control Center** shows the agents, the hub and the MCPs, and has the switch of each agent. You
+  see the change to the agent's config before it is made. Open sessions of the agent need a restart.
+- **MCPs** is where you add an MCP, sign in to it, edit it, and see its tools.
+
+### Other agents
+
+The Control Center sets up Claude Code, Codex and OpenCode. Any other agent that can start a local
+(stdio) MCP can use the hub too: add one MCP to its config, with the connector as the command and no
+arguments. Many agents write it like this:
+
+```json
+{
+  "mcpServers": {
+    "mcphub": {
+      "command": "/Applications/MCPHub.app/Contents/MacOS/mcphub-connector"
+    }
+  }
+}
+```
+
+The agent then has the tools of every MCP in MCPHub.
+
+## How it works
+
+```
+agent ──stdio──▶ mcphub-connector ──Unix socket──▶ MCPHub.app ──▶ remote MCP (HTTP) or local MCP (stdio)
+```
+
+- **The app is the hub.** It keeps running in the menu bar when you close the window. It has no
+  HTTP port.
+- **The connector** is the MCP that agents start. It copies bytes between its stdio and the socket,
+  and opens the app in the background if it is closed.
+- **Each agent gets an MCP server of its own**, and all of them share one connection to each MCP.
+- **Tools** appear as `<mcp>__<tool>`, such as `linear__list_issues`. Only tools are relayed: not
+  resources, prompts, elicitation or progress.
+- **An MCP that is down** does not affect the others. The app tries again after 1 second, then
+  after longer pauses, up to a minute.
+- **A tool call that fails is never repeated**, because it may have had an effect. The agent gets
+  an error that says what to do.
+- **The browser opens only when you click Connect.** In the background the app renews tokens, and
+  marks an MCP that needs a sign-in.
+
+| Folder | Contents |
+| --- | --- |
+| `App/` | The SwiftUI app. `AppIcon.icon` is the app icon: open it in Icon Composer, which comes with Xcode |
+| `Connector/` | The entry point of `mcphub-connector`, which ships inside the app |
+| `MCPHubCore/` | Swift package: `MCPHubCore` has the hub, sign-in and agent configs, `MCPHubIPC` has the socket and connector |
+| `Config/` | Build settings, entitlements and `Info.plist` |
+
+The only direct dependency is the official
+[MCP Swift SDK](https://github.com/modelcontextprotocol/swift-sdk).
+
+### Adding an agent
+
+Add an entry to `AgentDefinition.all` in
+`MCPHubCore/Sources/MCPHubCore/Agents/AgentDefinition.swift`: where its config is, the keys that
+lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSONC or TOML config.
+
+## What it stores
+
+| Where | What |
+| --- | --- |
+| `~/.mcphub/config.json` | Your MCPs: URLs, commands, and the names of headers and variables. Never a secret value |
+| `~/.mcphub/backups/` | The last 10 versions of each agent config, from before each change |
+| `~/.mcphub/hub.sock`, `hub.lock` | The socket agents connect to, and the lock that keeps a second copy of the app out |
+| Keychain | OAuth tokens, header values and environment values |
+| `~/.claude.json` | One entry, `mcpServers.mcphub`, when Claude Code is on |
+| `~/.codex/config.toml` | One entry, `[mcp_servers.mcphub]`, when Codex is on |
+| `~/.config/opencode/opencode.json` or `.jsonc` | One entry, `mcp.servers.mcphub`, when OpenCode is on |
+
+Only your user can read the data folder. A backup is a full copy of the agent's config, so it
+holds whatever secrets that file had.
+
+The arguments of a local command are stored as text. Put tokens in environment variables, not in
+the command.
+
+## Network access
+
+The app connects only to:
+
+- the URLs of the MCPs you add
+- the sign-in servers those MCPs name
+- `127.0.0.1:47823`, on this Mac, which receives the browser after a sign-in and listens only while
+  one is in progress
+
+It checks for no updates and sends no usage data. Local MCPs are programs of their own, with their
+own network access.
+
+## Known limits
+
+- A remote MCP that goes down while idle shows as connected until the next call.
+- Servers that neither register apps by themselves nor accept a public client ID are not supported.
+- Agents that set `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or another config location are not detected.
+
+See [ROADMAP.md](ROADMAP.md) for what comes next, and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the icons and logos the app uses.

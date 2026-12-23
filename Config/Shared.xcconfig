@@ -1,0 +1,23 @@
+// Settings of both targets.
+
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+MACOSX_DEPLOYMENT_TARGET = 15.0
+SWIFT_VERSION = 6.0
+SDKROOT = macosx
+
+// Not in the App Sandbox: the app starts local MCPs and edits the configs of the agents.
+ENABLE_APP_SANDBOX = NO
+ENABLE_HARDENED_RUNTIME = YES
+
+// The embedded connector is already signed.
+COPY_PHASE_STRIP = NO
+
+MCPHUB_BUNDLE_ID = dev.mcphub.MCPHub
+
+// Without a team the app is signed to run on this Mac only, and macOS denies it the Keychain.
+// Signing.local.xcconfig sets the team. It is not in git; copy Signing.example.xcconfig.
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = -
+MCPHUB_ENTITLEMENTS =
+#include? "Signing.local.xcconfig"

@@ -1,0 +1,62 @@
+import MCPHubCore
+import SwiftUI
+
+struct MenuBarLabel: View {
+    let model: AppModel
+
+    var body: some View {
+        Image(systemName: hasProblem ? "exclamationmark.triangle" : "point.3.connected.trianglepath.dotted")
+            .accessibilityLabel(hasProblem ? "MCPHub, needs attention" : "MCPHub")
+    }
+
+    private var hasProblem: Bool {
+        if case .failed = model.status?.state { return true }
+        return !model.mcpsNeedingAttention.isEmpty
+    }
+}
+
+struct MenuBarContent: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Text(summary)
+        if !model.mcpsNeedingAttention.isEmpty {
+            Section("Needs attention") {
+                ForEach(model.mcpsNeedingAttention) { mcp in
+                    if mcp.state == .needsSignIn {
+                        Button("Connect “\(mcp.id)”…") { model.signIn(mcp) }
+                    } else {
+                        Button("Show “\(mcp.id)”: \(mcp.shortStatus.text)") {
+                            model.show(mcp)
+                            openMainWindow()
+                        }
+                    }
+                }
+            }
+        }
+        Divider()
+        Button("Open MCPHub") { openMainWindow() }
+        Button("Quit MCPHub") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
+    }
+
+    private var summary: String {
+        switch model.status?.state {
+        case .running:
+            let enabled = model.mcps.filter { $0.state != .off }
+            guard !enabled.isEmpty else { return "No MCPs are on" }
+            let connected = enabled.count { $0.state == .connected }
+            let agents = model.status?.agents.count ?? 0
+            return "\(connected) of \(enabled.count) MCPs connected, "
+                + (agents == 1 ? "1 agent" : "\(agents) agents")
+        case .failed: return "The hub is not running"
+        case .stopped, nil: return "Starting…"
+        }
+    }
+
+    private func openMainWindow() {
+        openWindow(id: MainView.windowID)
+        NSApp.activate()
+    }
+}

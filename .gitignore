@@ -1,0 +1,11 @@
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcresult
+
+# Swift packages
+.build/
+.swiftpm/
+
+# Signing: the team of each developer
+Config/Signing.local.xcconfig

@@ -1,0 +1,8 @@
+// Copy to Signing.local.xcconfig and enter your team, so the app can use the Keychain.
+
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+CODE_SIGN_IDENTITY = Apple Development
+MCPHUB_ENTITLEMENTS = Config/MCPHub.entitlements
+
+// An App ID belongs to one team. If Xcode says this one is taken, choose your own.
+// MCPHUB_BUNDLE_ID = com.example.MCPHub

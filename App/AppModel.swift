@@ -1,0 +1,226 @@
+import AppKit
+import MCPHubCore
+import MCPHubIPC
+import Observation
+import ServiceManagement
+
+/// What the views show, and the actions they start.
+@Observable
+final class AppModel {
+    enum Section: Hashable {
+        case controlCenter, mcps, settings
+    }
+
+    var section = Section.controlCenter
+    /// The MCP the user picked. See ``selectedMCP``.
+    private(set) var selection: MCPStatus.ID?
+    /// Whether the form for a new MCP is open. What was typed stays until it is added.
+    private(set) var isAddingMCP = false
+    var newMCP = MCPDraft()
+    /// The changes to the selected MCP, while its form is open.
+    var editedMCP: MCPDraft?
+    /// An action that failed, to show until the user dismisses it.
+    var failure: Failure?
+
+    private(set) var status: HubStatus?
+    private(set) var agents: [AgentStatus] = []
+    private(set) var opensAtLogin = SMAppService.mainApp.status == .enabled
+
+    let paths = HubPaths.current()
+    private var hub: Hub?
+    private let configurator: AgentConfigurator
+
+    struct Failure {
+        let title: String
+        let message: String
+    }
+
+    init() {
+        configurator = AgentConfigurator(
+            home: paths.home, backups: paths.backups,
+            connector: Bundle.main.bundleURL.appending(path: "Contents/MacOS/mcphub-connector"))
+    }
+
+    // MARK: - Lifecycle
+
+    func start() async {
+        // A development run with another home stays out of the user's Keychain too.
+        let vault =
+            paths.isOverridden
+            ? .memory(reason: "This is a development run with a home folder of its own.")
+            : await CredentialVault.keychain(service: Bundle.main.bundleIdentifier ?? "MCPHub")
+        let hub = Hub(paths: paths, vault: vault) { url in
+            await MainActor.run { NSWorkspace.shared.open(url) }
+        }
+        self.hub = hub
+        Task {
+            for await status in hub.updates { self.status = status }
+        }
+        refreshAgents()
+        await hub.start()
+    }
+
+    func stop() async { await hub?.stop() }
+
+    func restart() {
+        Task { await hub?.start() }
+    }
+
+    // MARK: - MCPs
+
+    var mcps: [MCPStatus] { status?.mcps ?? [] }
+    /// Whether the list is known. Until then, an empty one does not mean that there are no MCPs.
+    var hasLoaded: Bool { status.map { $0.state != .stopped } ?? false }
+    var mcpsNeedingAttention: [MCPStatus] { mcps.filter(\.needsAttention) }
+
+    func mcp(_ id: MCPStatus.ID) -> MCPStatus? { mcps.first { $0.id == id } }
+
+    /// The MCP the user picked, or else the first one.
+    var selectedMCP: MCPStatus? { selection.flatMap(mcp) ?? mcps.first }
+
+    /// Adds or replaces an MCP, and shows it. Throws, for the form to show what to correct.
+    func save(_ draft: MCPDraft) async throws {
+        let (definition, secrets) = try draft.result()
+        guard let hub else { return }
+        if draft.editing == nil {
+            try await hub.add(definition, secrets: secrets)
+            newMCP = MCPDraft()
+        } else {
+            try await hub.update(definition, secrets: secrets)
+        }
+        select(definition.id)
+    }
+
+    func storedSecretNames(of id: MCPStatus.ID) async -> Set<String> {
+        await hub?.storedSecretNames(of: id) ?? []
+    }
+
+    /// Why sign-ins and secrets are lost when the app quits. Nil when they are not.
+    var credentialWarning: String? {
+        guard case .memory(let reason) = status?.credentials else { return nil }
+        return reason
+    }
+
+    /// Where secrets go, as a sentence for the forms.
+    var secretStorageNote: String {
+        switch status?.credentials {
+        case .memory: "Kept in memory until you quit: this copy of the app can’t use the Keychain."
+        case .keychain, nil: "Stored in the Keychain."
+        }
+    }
+
+    func remove(_ mcp: MCPStatus) {
+        perform("“\(mcp.id)” could not be removed") { try await $0.remove(mcp.id) }
+    }
+
+    func setEnabled(_ isEnabled: Bool, _ mcp: MCPStatus) {
+        perform("“\(mcp.id)” could not be changed") { try await $0.setEnabled(isEnabled, for: mcp.id) }
+    }
+
+    func signIn(_ mcp: MCPStatus) { perform("") { await $0.signIn(mcp.id) } }
+    /// Tries again now. Also cancels a sign-in.
+    func reconnect(_ mcp: MCPStatus) { perform("") { await $0.reconnect(mcp.id) } }
+
+    /// Opens the details of an MCP, and closes the forms.
+    func select(_ id: MCPStatus.ID) {
+        selection = id
+        isAddingMCP = false
+        editedMCP = nil
+    }
+
+    /// Goes to the page of the MCPs, with this one open.
+    func show(_ mcp: MCPStatus) {
+        select(mcp.id)
+        section = .mcps
+    }
+
+    func startAdding() {
+        isAddingMCP = true
+        editedMCP = nil
+        section = .mcps
+    }
+
+    func stopAdding() {
+        isAddingMCP = false
+        newMCP = MCPDraft()
+    }
+
+    private func perform(_ title: String, _ action: @escaping (Hub) async throws -> Void) {
+        guard let hub else { return }
+        Task {
+            do {
+                try await action(hub)
+            } catch {
+                failure = Failure(title: title, message: error.localizedDescription)
+            }
+        }
+    }
+
+    // MARK: - Agents
+
+    /// Whether an MCP works, and no agent is there to use it.
+    var needsAgent: Bool {
+        mcps.contains { $0.state == .connected } && status?.agents.isEmpty == true
+            && !agents.isEmpty && !agents.contains { $0.state == .on || $0.state == .outdated }
+    }
+
+    /// Reads the configs again.
+    func refreshAgents() {
+        Task {
+            let configurator = configurator
+            // Off the main thread: the config of Claude Code can be large.
+            agents = await Task.detached {
+                AgentDefinition.all.map(configurator.status)
+            }.value
+        }
+    }
+
+    func change(_ agent: AgentStatus, isOn: Bool) throws -> ConfigChange? {
+        guard let definition = AgentDefinition.all.first(where: { $0.id == agent.id }) else { return nil }
+        return try configurator.change(definition, isOn: isOn)
+    }
+
+    func apply(_ agent: AgentStatus, isOn: Bool) throws {
+        guard let definition = AgentDefinition.all.first(where: { $0.id == agent.id }) else { return }
+        defer { refreshAgents() }
+        try configurator.apply(definition, isOn: isOn)
+    }
+
+    /// The path of a file, with `~` for the home folder.
+    func shortPath(_ file: URL) -> String {
+        let path = file.path(percentEncoded: false)
+        let home = paths.home.path(percentEncoded: false)
+        return path.hasPrefix(home) ? "~/" + path.dropFirst(home.count).drop { $0 == "/" } : path
+    }
+
+    // MARK: - App
+
+    /// Reads the configs of the agents, and tries the MCPs that failed, now.
+    func refresh() {
+        refreshAgents()
+        mcps.filter { $0.state == .failed }.forEach(reconnect)
+    }
+
+    /// Agents store the path of the app, so a copy that moves later stops working.
+    var isInApplications: Bool {
+        Bundle.main.bundleURL.path(percentEncoded: false).hasPrefix("/Applications/")
+    }
+
+    func setOpensAtLogin(_ opens: Bool) {
+        do {
+            if opens { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            failure = Failure(
+                title: "The login setting could not be changed", message: error.localizedDescription)
+        }
+        opensAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}
+
+extension AgentConnection {
+    var displayName: String { name ?? "Unknown agent" }
+}
+
+extension MCPStatus {
+    var needsAttention: Bool { state == .needsSignIn || state == .failed }
+}

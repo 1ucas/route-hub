@@ -1,0 +1,71 @@
+import Foundation
+import MCP
+
+public enum MCPState: Hashable, Sendable {
+    case off
+    case connecting
+    case connected
+    case needsSignIn
+    case failed
+}
+
+public struct ToolSummary: Hashable, Identifiable, Sendable {
+    /// The name the MCP gave the tool, without the prefix the agents see.
+    public let name: String
+    public let title: String?
+    public let description: String?
+    /// What the MCP says about the tool. Nobody checks it.
+    public let isReadOnly: Bool
+    public let isDestructive: Bool
+    public var id: String { name }
+
+    init(_ tool: Tool) {
+        name = tool.name
+        title = tool.title
+        description = tool.description
+        isReadOnly = tool.annotations.readOnlyHint == true
+        // The hint only means something for a tool that changes things.
+        isDestructive = tool.annotations.destructiveHint == true && !isReadOnly
+    }
+}
+
+/// What the app shows about one MCP.
+public struct MCPStatus: Identifiable, Hashable, Sendable {
+    public let definition: MCPDefinition
+    public let state: MCPState
+    /// The last error, until the MCP connects again.
+    public let problem: String?
+    /// True while the browser is open for a sign-in.
+    public let isSigningIn: Bool
+    public let tools: [ToolSummary]
+    /// Tool calls since the app started.
+    public let callCount: Int
+    /// The last lines a local MCP wrote to stderr.
+    public let errorOutput: [String]
+
+    public var id: String { definition.id }
+}
+
+/// An agent connected to the hub now.
+public struct AgentConnection: Identifiable, Hashable, Sendable {
+    public let id: UUID
+    /// What the agent calls itself. Nil until it says so.
+    public var name: String?
+    public let connectedAt: Date
+}
+
+public struct HubStatus: Hashable, Sendable {
+    public enum State: Hashable, Sendable {
+        case stopped
+        case running
+        /// Agents cannot connect, for the given reason.
+        case failed(String)
+    }
+
+    public var state: State = .stopped
+    public var credentials: CredentialVault.Storage
+    public var mcps: [MCPStatus] = []
+    public var agents: [AgentConnection] = []
+
+    public var callCount: Int { mcps.reduce(0) { $0 + $1.callCount } }
+}
