@@ -1,13 +1,38 @@
-# RouteHub
+<p align="center">
+  <img src=".github/banner.svg" width="100%" alt="RouteHub. Sign in to your MCPs once. Use them in every coding agent.">
+</p>
 
-A native macOS app that connects to your MCPs once and shares them with every coding agent.
-Set up an MCP and sign in to it here. Claude Code, Codex and OpenCode then use that same connection.
+<p align="center">
+  <img alt="macOS 15+" src="https://img.shields.io/badge/macOS-15%2B-8B7CFF?style=flat-square&labelColor=14162B&logo=apple&logoColor=white">
+  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-6A8CFF?style=flat-square&labelColor=14162B&logo=swift&logoColor=white">
+  <a href="LICENSE"><img alt="license Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-47A8FF?style=flat-square&labelColor=14162B"></a>
+  <img alt="price free, always" src="https://img.shields.io/badge/price-free,%20always-36C6D8?style=flat-square&labelColor=14162B">
+  <img alt="telemetry none" src="https://img.shields.io/badge/telemetry-none-2FCFA5?style=flat-square&labelColor=14162B">
+</p>
 
-Free, with no paid plan, no account and no telemetry.
+<p align="center">
+  <a href="#build">Build it</a> ·
+  <a href="#use">Use it</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="ROADMAP.md">Roadmap</a>
+</p>
 
-This is an early version. It has automated tests, but little use with real MCPs so far.
+RouteHub is a native macOS app that connects to your MCPs once and shares them with every coding
+agent on your Mac. No more signing in to the same MCP in each agent, and no more editing their
+configs by hand.
 
 ![The Control Center: Claude Code and Codex on the left, the hub in the middle, and four MCPs on the right](screenshots/control-center.png)
+
+## Why
+
+| | Without RouteHub | With RouteHub |
+| --- | --- | --- |
+| **Sign in** | To every MCP, again in every agent | Once per MCP |
+| **Set up** | A different JSON or TOML file for each agent | One switch per agent. You see the change first, and a backup is kept |
+| **Connect** | Each session opens its own connections and starts its own local MCPs | Every session shares one connection to each MCP |
+| **Keep secrets** | Often in text files | In the Keychain, with a [signed build](#signing) |
+
+No paid plan, no account, no telemetry. It connects only to your MCPs and their sign-in servers.
 
 ## Requirements
 
