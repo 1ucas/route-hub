@@ -170,8 +170,9 @@ agent ──stdio──▶ routehub-connector ──Unix socket──▶ RouteHu
   an error that says what to do.
 - **A repeated call to a cached tool** stops at the app, which answers it from memory. See
   [Cache](#cache).
-- **The browser opens only when you click Connect.** In the background the app renews tokens, and
-  marks an MCP that needs a sign-in.
+- **The browser opens only when you click Connect.** In the background the app renews tokens. When
+  an MCP needs a sign-in, a macOS notification says so, with a Connect button. After your first
+  sign-in, macOS asks if you allow notifications.
 
 | Folder | Contents |
 | --- | --- |

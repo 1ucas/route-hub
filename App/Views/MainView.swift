@@ -7,6 +7,11 @@ struct MainView: View {
         NSApp.windows.first { $0.identifier?.rawValue.hasPrefix(windowID) == true }
     }
 
+    /// Whether the user is looking at the window.
+    static var isInFront: Bool {
+        NSApp.isActive && window?.occlusionState.contains(.visible) == true
+    }
+
     @Environment(AppModel.self) private var model
 
     var body: some View {

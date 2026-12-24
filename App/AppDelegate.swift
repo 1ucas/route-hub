@@ -16,6 +16,9 @@ enum LaunchReason {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
+    private lazy var signInNotifier = SignInNotifier(model: model)
+
+    func applicationWillFinishLaunching(_ notification: Notification) { signInNotifier.start() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if LaunchReason.isLogin { MainView.window?.close() }
