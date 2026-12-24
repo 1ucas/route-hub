@@ -5,16 +5,23 @@ Set up an MCP and sign in to it here. Claude Code, Codex and OpenCode then use t
 
 Free, with no paid plan, no account and no telemetry.
 
+This is an early version. It has automated tests, but little use with real MCPs so far.
+
 ![The Control Center: Claude Code and Codex on the left, the hub in the middle, and four MCPs on the right](screenshots/control-center.png)
 
 ## Requirements
 
 - macOS 15 or later, with room for a window of 1280 by 720
-- Xcode 26.2 or later to build
+- Xcode 26.2 or later to build. Tested with 27.3
 
 ## Build
 
-Open `RouteHub.xcodeproj` and run the `RouteHub` scheme, or:
+```bash
+git clone https://github.com/1ucas/route-hub.git
+cd route-hub
+```
+
+Then open `RouteHub.xcodeproj` and run the `RouteHub` scheme, or:
 
 ```bash
 xcodebuild -project RouteHub.xcodeproj -scheme RouteHub -configuration Release -derivedDataPath .build/app build
