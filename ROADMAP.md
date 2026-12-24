@@ -58,17 +58,12 @@ To decide:
 - Whether to read the configs of projects too, such as `.mcp.json`.
 - Whether an unsigned build may remove the originals. It loses secrets when it quits.
 
-## Tool switches
+## Tool switches per agent
 
-Turn single tools on or off, so that agents load only the ones they need.
+Turn a tool on or off for one agent. Today a switch is for all of them.
 
-- Every tool is on by default, as today.
-- First one switch for all agents, then one per agent.
-- A tool that is off is not listed, and a call to it is refused.
-- Open sessions are told that the list changed.
-
-To decide: whether tools that an MCP adds later start on or off, and how to tell agents apart. The
-name an agent gives itself is enough for convenience, not for protection.
+To decide: how to tell agents apart. The name an agent gives itself is enough for convenience, not
+for protection.
 
 ## Sign-in notifications
 

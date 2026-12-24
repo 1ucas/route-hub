@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RouteHub roadmap: what comes after the first version</title>
-  <meta name="description" content="Ideas for RouteHub, the macOS app that shares your MCPs with every coding agent: a catalog of approved MCPs, model endpoints, usage, import, tool switches and sign-in notifications.">
+  <meta name="description" content="Ideas for RouteHub, the macOS app that shares your MCPs with every coding agent: a catalog of approved MCPs, model endpoints, usage, import, tool switches per agent and sign-in notifications.">
   <meta name="author" content="Lucas Maciel">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#080813">
@@ -106,7 +106,7 @@
     <div class="wrap plan">
       <div class="intro">
         <h1>What's next for RouteHub</h1>
-        <p>Six ideas for after the first version. None of them has code yet, and there are no dates. The response cache was on this list too, and now it's in the app.</p>
+        <p>Six ideas for after the first version. None of them has code yet, and there are no dates. The response cache and switches for single tools were on this list too, and now they're in the app.</p>
       </div>
       <div class="middle" aria-hidden="true">
         <svg class="wires" viewBox="0 0 100 432" preserveAspectRatio="none">
@@ -135,7 +135,7 @@
           <li><a href="#endpoints">Model endpoints</a></li>
           <li><a href="#usage">Usage</a></li>
           <li><a href="#import">Import from agents</a></li>
-          <li><a href="#switches">Tool switches</a></li>
+          <li><a href="#switches">Tool switches per agent</a></li>
           <li><a href="#notifications">Sign-in notifications</a></li>
         </ul>
       </nav>
@@ -219,19 +219,12 @@
     </section>
 
     <section class="wrap ruled idea" id="switches" aria-labelledby="switches-title">
-      <h2 id="switches-title">Tool switches</h2>
+      <h2 id="switches-title">Tool switches per agent</h2>
       <div>
-        <p class="lead">Turn single tools on or off, so that agents load only the ones they need.</p>
-        <ul>
-          <li>Every tool is on by default, as today.</li>
-          <li>First comes one switch for all agents, then one per agent.</li>
-          <li>A tool that's off isn't listed, and a call to it is refused.</li>
-          <li>Open sessions are told that the list changed.</li>
-        </ul>
+        <p class="lead">Turn a tool on or off for one agent. Today a switch is for all of them.</p>
         <div class="open">
           <h3>Still to decide</h3>
           <ul>
-            <li>Do tools that an MCP adds later start on or off?</li>
             <li>How does RouteHub tell agents apart? The name an agent gives itself is enough for convenience, not for protection.</li>
           </ul>
         </div>
