@@ -148,6 +148,32 @@ final class Agent: Sendable {
     }
 }
 
+/// A port that stays free until the test uses it, also a second time.
+///
+/// Not one that macOS picks: it gives those out in order, so a connection of another test could
+/// take the port in between.
+func reservePort() throws -> UInt16 {
+    while true {
+        let port = UInt16(nextPort.add(1, ordering: .relaxed).newValue)
+        let descriptor = socket(AF_INET, SOCK_STREAM, 0)
+        try #require(descriptor >= 0)
+        defer { close(descriptor) }
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = port.bigEndian
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let isFree = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
+            }
+        }
+        if isFree { return port }
+    }
+}
+
+/// Random, for test runs at the same time.
+private let nextPort = Atomic(Int.random(in: 20_000..<40_000))
+
 final class Counter: Sendable {
     private let storage = Atomic(0)
     var value: Int { storage.load(ordering: .relaxed) }

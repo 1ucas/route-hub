@@ -12,10 +12,8 @@ struct RemoteTests {
     }
 
     /// A free port for the redirect. The app's own is one for the whole Mac.
-    private func redirectURI() async throws -> URL {
-        let probe = try await HTTPServer { _ in .init() }
-        defer { probe.stop() }
-        return URL(string: "http://127.0.0.1:\(probe.port)/callback")!
+    private func redirectURI() throws -> URL {
+        URL(string: "http://127.0.0.1:\(try reservePort())/callback")!
     }
 
     // MARK: API key
@@ -78,7 +76,7 @@ struct RemoteTests {
 
     @Test("A server that is down is found when it comes back")
     func serverComesBack() async throws {
-        let first = try await RemoteMCP(.open)
+        let first = try await RemoteMCP(.open, port: reservePort())
         first.stop()
         let test = try await TestHub()
         try await test.hub.add(oauth("remote", first))
