@@ -113,6 +113,79 @@ struct SignInNotificationsTests {
         #expect(notifications.update(with: status(["mcp": .needsSignIn]), isWindowInFront: false) == Change())
     }
 
+    /// With one notification that macOS did not show, for `mcp`.
+    private func skipped() -> SignInNotifications {
+        var notifications = notified()
+        notifications.skip("mcp")
+        return notifications
+    }
+
+    @Test("A skipped notification is posted once it can be shown, and only once")
+    func skippedAndPosted() {
+        var notifications = skipped()
+        let both = status(["mcp": .needsSignIn, "other": .needsSignIn])
+        // Still without the permission.
+        #expect(notifications.update(with: both, isWindowInFront: false) == Change(added: ["mcp", "other"]))
+        notifications.skip("mcp")
+        notifications.skip("other")
+        #expect(notifications.update(with: both, isWindowInFront: false) == Change(added: ["mcp", "other"]))
+        #expect(notifications.update(with: both, isWindowInFront: false) == Change())
+    }
+
+    @Test("A skipped notification waits until the window is not in front")
+    func skippedAndWindowInFront() {
+        // As when the user allows notifications on the Settings page.
+        var notifications = skipped()
+        let needed = status(["mcp": .needsSignIn])
+        #expect(notifications.update(with: needed, isWindowInFront: true) == Change())
+        #expect(notifications.update(with: needed, isWindowInFront: false) == Change(added: ["mcp"]))
+    }
+
+    @Test("A skipped notification waits while the MCP is down or connecting")
+    func skippedAndDown() {
+        var notifications = skipped()
+        for state in [MCPState.connecting, .failed] {
+            #expect(notifications.update(with: status(["mcp": state]), isWindowInFront: false) == Change())
+        }
+        let needed = notifications.update(with: status(["mcp": .needsSignIn]), isWindowInFront: false)
+        #expect(needed == Change(added: ["mcp"]))
+    }
+
+    @Test(
+        "A skipped notification is forgotten when the MCP connects, is turned off or is removed",
+        arguments: [["mcp": .connected], ["mcp": .off], [:]] as [[String: MCPState]])
+    func skippedAndRemoved(states: [String: MCPState]) {
+        var notifications = skipped()
+        let change = notifications.update(with: status(states), isWindowInFront: false)
+        #expect(change == Change(removed: ["mcp"], didSignIn: states["mcp"] == .connected))
+        // Then it is a new problem, which the window shows.
+        let needed = status(["mcp": .needsSignIn])
+        #expect(notifications.update(with: needed, isWindowInFront: true) == Change())
+        #expect(notifications.update(with: needed, isWindowInFront: false) == Change())
+    }
+
+    @Test("A notification that is skipped after the MCP has connected is forgotten too")
+    func skippedTooLate() {
+        var notifications = notified()
+        _ = notifications.update(with: status(["mcp": .connected]), isWindowInFront: false)
+        notifications.skip("mcp")
+        let needed = status(["mcp": .needsSignIn])
+        #expect(notifications.update(with: needed, isWindowInFront: true) == Change())
+        #expect(notifications.update(with: needed, isWindowInFront: false) == Change())
+    }
+
+    @Test("A skipped notification is not posted after a sign-in that the user started or saw")
+    func skippedAndSignIn() {
+        var cancelled = skipped()
+        let signingIn = status(["mcp": .needsSignIn], signingIn: "mcp")
+        #expect(cancelled.update(with: signingIn, isWindowInFront: false) == Change())
+        #expect(cancelled.update(with: status(["mcp": .needsSignIn]), isWindowInFront: false) == Change())
+
+        var acknowledged = skipped()
+        acknowledged.acknowledge("mcp")
+        #expect(acknowledged.update(with: status(["mcp": .needsSignIn]), isWindowInFront: false) == Change())
+    }
+
     @Test(
         "A hub that is not running removes nothing: the app is opening or quitting",
         arguments: [HubStatus.State.stopped, .failed("test")])

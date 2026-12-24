@@ -5,7 +5,8 @@ import UserNotifications
 /// Shows a notification for each MCP that needs a sign-in, with a button to connect it.
 /// ``SignInNotifications`` decides when.
 ///
-/// Without the permission nothing is shown. The window and the menu bar icon still say it.
+/// Without the permission nothing is shown, until the user allows it. The window and the menu bar
+/// icon still say it.
 final class SignInNotifier: NSObject, UNUserNotificationCenterDelegate {
     private static let category = "sign-in"
     private static let connect = "connect"
@@ -29,13 +30,24 @@ final class SignInNotifier: NSObject, UNUserNotificationCenterDelegate {
                 intentIdentifiers: [])
         ])
         model.onStatusChange = { [weak self] in self?.update() }
+        model.onNotificationsAllowed = { [weak self] in self?.update() }
+        // The user can allow them in System Settings, and then not come back to RouteHub.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [model] _ in
+            MainActor.assumeIsolated {
+                guard model.notificationPermission != .allowed else { return }
+                Task { await model.refreshNotificationPermission() }
+            }
+        }
         Task {
             notifications = SignInNotifications(posted: Set(await postedIdentifiers().compactMap(mcp)))
             update()
         }
     }
 
-    private func update() {
+    /// Posts what is due. Also to call when the window is no longer in front.
+    func update() {
         guard model.hasLoaded, let status = model.status, notifications != nil else { return }
         for click in clicks { handle(click.action, on: click.mcp) }
         clicks = []
@@ -45,7 +57,7 @@ final class SignInNotifier: NSObject, UNUserNotificationCenterDelegate {
         center.removeDeliveredNotifications(withIdentifiers: change.removed.map(identifier))
         change.added.forEach(post)
         // Now the user knows what RouteHub is for. macOS asks only the first time.
-        if change.didSignIn { center.requestAuthorization(options: .alert) { _, _ in } }
+        if change.didSignIn { model.requestNotificationPermission() }
     }
 
     private func post(_ mcp: MCPStatus.ID) {
@@ -56,13 +68,13 @@ final class SignInNotifier: NSObject, UNUserNotificationCenterDelegate {
         let request = UNNotificationRequest(identifier: identifier(of: mcp), content: content, trigger: nil)
         Task {
             // Without the permission, macOS would not show it, and still keep it as delivered.
-            guard await isAllowed(), model.mcp(mcp)?.state == .needsSignIn else { return }
+            guard await model.refreshNotificationPermission() == .allowed else {
+                notifications?.skip(mcp)
+                return
+            }
+            guard model.mcp(mcp)?.state == .needsSignIn else { return }
             try? await center.add(request)
         }
-    }
-
-    private nonisolated func isAllowed() async -> Bool {
-        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
     }
 
     private func handle(_ action: String, on id: MCPStatus.ID) {
