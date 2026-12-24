@@ -97,7 +97,7 @@ Keep the path short. macOS limits the path of a socket to 103 bytes.
 
 ![The change to the config of Codex, shown before it is applied](screenshots/turn-on-agent.png)
 
-![The MCPs page, with the tools of one MCP, four of them cached, and the answers in the cache](screenshots/mcps.png)
+![The MCPs page, with the tools of one MCP, three of them off and four cached, and the answers in the cache](screenshots/mcps.png)
 
 ### Tool switches
 
