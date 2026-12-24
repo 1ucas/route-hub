@@ -244,8 +244,8 @@
         <figcaption>Turning on an agent adds one entry to its config. You see the change before it's made, and a backup is kept.</figcaption>
       </figure>
       <figure class="view view-mcps">
-        <img src="images/mcps.webp" width="2000" height="1250" loading="lazy" alt="The MCPs page, with the 16 tools of the Linear MCP, a Cache menu on each one, and four cached answers with the time each has left.">
-        <figcaption>Add an MCP with a sign-in, an API key or a local command. Then browse its tools, see which ones only read, and choose which ones to cache.</figcaption>
+        <img src="images/mcps.webp" width="2000" height="1250" loading="lazy" alt="The MCPs page, with the 16 tools of the Linear MCP, three of them turned off, a switch and a Cache menu on each one, and four cached answers with the time each has left.">
+        <figcaption>Add an MCP with a sign-in, an API key or a local command. Then browse its tools, see which ones only read, turn off the ones you don't need, and choose which ones to cache.</figcaption>
       </figure>
     </section>
 
@@ -258,6 +258,10 @@
         <div>
           <dt>Secrets stay in the Keychain</dt>
           <dd>That covers sign-in tokens, API keys and environment values. It needs a build signed with your Apple team. Without one, RouteHub keeps them in memory until it quits.</dd>
+        </div>
+        <div>
+          <dt>Agents get only the tools you leave on</dt>
+          <dd>Every tool takes space in an agent's context. Turn off the ones you don't need, and no agent sees them or can call them. Tools are on by default, and one switch turns off a whole MCP.</dd>
         </div>
         <div>
           <dt>Cached answers stay in memory</dt>
