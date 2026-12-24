@@ -42,57 +42,8 @@
   }
   </script>
 
+  <link rel="stylesheet" href="site.css">
   <style>
-    :root {
-      color-scheme: dark;
-      --night: #080813;
-      --panel: #0E101E;
-      --ink: #F5F6FC;
-      --soft: #B9BED6;
-      --dim: #8F95B2;
-      --line: rgb(160 170 220 / .18);
-      --violet: #A79BFF;
-      --mint: #4EE6A8;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --gutter: clamp(16px, 4vw, 40px);
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-    body, h1, h2, h3, p, ul, ol, dl, dd, figure, pre, fieldset { margin: 0; padding: 0; }
-    ul, ol { list-style: none; }
-    fieldset { border: 0; min-width: 0; }
-    img, svg { display: block; }
-    a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px; text-decoration-color: var(--dim); }
-    a:hover { text-decoration-color: currentColor; }
-    :focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; border-radius: 6px; }
-
-    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-    body {
-      background: var(--night);
-      color: var(--soft);
-      font: 400 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-    h1, h2, h3 { color: var(--ink); text-wrap: balance; }
-    h1 { font-size: clamp(2.375rem, 5.6vw, 4.5rem); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; }
-    h2 { font-size: clamp(1.75rem, 3.4vw, 2.625rem); font-weight: 700; line-height: 1.1; letter-spacing: -.028em; }
-    h3 { font-size: 1.0625rem; font-weight: 600; line-height: 1.4; }
-    p, dd, figcaption { text-wrap: pretty; }
-    code, pre { font-family: var(--mono); }
-    p code, dd code { font-size: .9em; color: var(--ink); }
-
-    .wrap { max-width: 1200px; margin-inline: auto; padding-inline: var(--gutter); }
-    .ruled { background: linear-gradient(var(--line), var(--line)) top / calc(100% - 2 * var(--gutter)) 1px no-repeat; }
-    .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-    /* Header */
-    .top { display: flex; align-items: center; justify-content: space-between; padding-block: 22px; }
-    .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 1.125rem; font-weight: 700; letter-spacing: -.02em; }
-    .brand img { width: 28px; height: 28px; }
-    .top nav { display: flex; gap: 24px; font-size: .9375rem; }
-    .top nav a { text-decoration: none; }
-    .top nav a:hover { color: var(--ink); }
-
     /* Hero */
     .hero { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 28px 64px; align-items: end; padding-block: clamp(32px, 6vw, 72px) clamp(40px, 5vw, 64px); }
     .hero h1 span { display: block; }
@@ -180,10 +131,6 @@
     .copy { position: absolute; top: 9px; right: 9px; min-height: 34px; padding: 0 12px; background: var(--night); border: 1px solid var(--line); border-radius: 8px; color: var(--soft); font-family: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; }
     .copy:hover { color: var(--ink); border-color: var(--dim); }
 
-    footer { padding-block: 32px 48px; font-size: .875rem; color: var(--dim); }
-    footer ul { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--soft); }
-    footer p { margin-top: 16px; max-width: 76ch; }
-
     @keyframes flow { to { stroke-dashoffset: -20; } }
     @keyframes blink { 0%, 46%, 50%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.07); } }
 
@@ -206,10 +153,6 @@
       .view-mcps img { object-position: 47% 0; }
       .code pre { padding-bottom: 58px; }
       .copy { top: auto; bottom: 9px; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
 </head>
@@ -373,7 +316,7 @@ open /Applications/RouteHub.app</code></pre></div>
   <footer class="wrap ruled">
     <ul>
       <li><a href="https://github.com/1ucas/route-hub#readme">Documentation</a></li>
-      <li><a href="https://github.com/1ucas/route-hub/blob/main/ROADMAP.md">Roadmap</a></li>
+      <li><a href="roadmap.html">Roadmap</a></li>
       <li><a href="https://github.com/1ucas/route-hub/blob/main/LICENSE">Apache 2.0 license</a></li>
       <li><a href="https://1ucas.github.io/">Made by Lucas Maciel</a></li>
     </ul>

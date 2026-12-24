@@ -1,0 +1,270 @@
+<!doctype html>
+<!-- The same ideas as ROADMAP.md, in the root of the repo. Change both together. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RouteHub roadmap: what comes after the first version</title>
+  <meta name="description" content="Ideas for RouteHub, the macOS app that shares your MCPs with every coding agent: a catalog of approved MCPs, model endpoints, usage, import, tool switches and sign-in notifications.">
+  <meta name="author" content="Lucas Maciel">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#080813">
+  <link rel="canonical" href="https://1ucas.github.io/route-hub/roadmap.html">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="apple-touch-icon.png" type="image/png" sizes="180x180">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RouteHub">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://1ucas.github.io/route-hub/roadmap.html">
+  <meta property="og:title" content="What's next for RouteHub">
+  <meta property="og:description" content="Six ideas for after the first version, how each would work, and what's still to decide.">
+  <meta property="og:image" content="https://1ucas.github.io/route-hub/images/og.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="RouteHub. Sign in to your MCPs once. Use them in every coding agent.">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="stylesheet" href="site.css">
+  <style>
+    h1 { font-size: clamp(2.375rem, 4.8vw, 3.75rem); }
+    h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: -.024em; }
+    .brand { text-decoration: none; }
+
+    /* The plan. Seven rows of 48 with gaps of 16, so the wires end at 24, 88, 152 and on to 408, out of 432.
+       Solid is in the app. Dashed is only an idea. */
+    .plan { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr); align-items: center; padding-block: clamp(24px, 4vw, 56px) clamp(64px, 8vw, 104px); }
+    .intro { padding-right: 48px; }
+    .intro p { margin-top: 20px; max-width: 44ch; }
+    .middle { position: relative; height: 432px; --creature: 150px; }
+    .wires { position: absolute; top: 0; right: 0; width: calc(100% - var(--creature) / 2); height: 100%; overflow: visible; }
+    .wires path { fill: none; stroke: var(--violet); stroke-width: 2; stroke-dasharray: 7 10; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .5; transition: opacity .2s; }
+    .wires .done { stroke: var(--mint); stroke-width: 2.5; stroke-dasharray: none; opacity: .8; }
+    .creature { position: absolute; left: 0; top: 50%; width: var(--creature); height: auto; transform: translateY(-42%); overflow: visible; }
+    .shade { fill: var(--night); }
+    .lid { transform-origin: 512px 410px; animation: blink 6s linear infinite; }
+    .pupil { transform: translate(38px, var(--look, 0)); transition: transform .2s ease-out; }
+
+    .ideas { display: grid; gap: 16px; }
+    .ideas a { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 48px; padding: 0 16px; border: 1.5px dashed rgb(167 155 255 / .5); border-radius: 14px; color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap; transition: border-color .2s; }
+    .ideas a:hover { border-color: var(--violet); }
+    .ideas .done { background: var(--panel); border: 1.5px solid rgb(78 230 168 / .38); }
+    .ideas .done:hover { border-color: var(--mint); }
+    .ideas small { color: var(--mint); font-size: .8125rem; }
+
+    /* Point at an idea and the creature looks at it */
+    .plan:has(li:nth-child(1) a:is(:hover, :focus-visible)) { --look: -40px; }
+    .plan:has(li:nth-child(2) a:is(:hover, :focus-visible)) { --look: -28px; }
+    .plan:has(li:nth-child(3) a:is(:hover, :focus-visible)) { --look: -14px; }
+    .plan:has(li:nth-child(5) a:is(:hover, :focus-visible)) { --look: 14px; }
+    .plan:has(li:nth-child(6) a:is(:hover, :focus-visible)) { --look: 28px; }
+    .plan:has(li:nth-child(7) a:is(:hover, :focus-visible)) { --look: 40px; }
+    .plan:has(li:nth-child(1) a:is(:hover, :focus-visible)) .wires path:nth-of-type(1),
+    .plan:has(li:nth-child(2) a:is(:hover, :focus-visible)) .wires path:nth-of-type(2),
+    .plan:has(li:nth-child(3) a:is(:hover, :focus-visible)) .wires path:nth-of-type(3),
+    .plan:has(li:nth-child(4) a:is(:hover, :focus-visible)) .wires path:nth-of-type(4),
+    .plan:has(li:nth-child(5) a:is(:hover, :focus-visible)) .wires path:nth-of-type(5),
+    .plan:has(li:nth-child(6) a:is(:hover, :focus-visible)) .wires path:nth-of-type(6),
+    .plan:has(li:nth-child(7) a:is(:hover, :focus-visible)) .wires path:nth-of-type(7) { opacity: 1; }
+
+    /* One idea */
+    .idea { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 20px 64px; padding-block: clamp(44px, 5vw, 72px); }
+    .lead { color: var(--ink); font-size: 1.25rem; line-height: 1.45; max-width: 54ch; }
+    .idea ul { display: grid; gap: 8px; margin-top: 20px; padding-left: 1.15em; list-style: disc; max-width: 64ch; }
+    .idea li { text-wrap: pretty; }
+    .idea li::marker { color: var(--dim); }
+    .idea code { font-size: .9em; color: var(--ink); }
+    .open { margin-top: 28px; padding: 18px 20px; border: 1.5px dashed rgb(167 155 255 / .4); border-radius: 16px; max-width: 72ch; }
+    .open ul { margin-top: 10px; }
+
+    @keyframes blink { 0%, 46%, 50%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.07); } }
+
+    @media (max-width: 960px) {
+      .plan { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 36px; }
+      .intro { grid-column: 1 / -1; padding-right: 0; }
+      .idea { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .plan { grid-template-columns: 124px minmax(0, 1fr); }
+      .middle { --creature: 84px; }
+      .ideas a { padding: 0 12px; font-size: .875rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><img src="favicon.svg" alt="" width="28" height="28">RouteHub</a>
+    <nav aria-label="Main">
+      <a href="./#build">Build it</a>
+      <a href="https://github.com/1ucas/route-hub">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap plan">
+      <div class="intro">
+        <h1>What's next for RouteHub</h1>
+        <p>Six ideas for after the first version. None of them has code yet, and there are no dates. The response cache was on this list too, and now it's in the app.</p>
+      </div>
+      <div class="middle" aria-hidden="true">
+        <svg class="wires" viewBox="0 0 100 432" preserveAspectRatio="none">
+          <path class="done" d="M0 216C55 216 45 24 100 24"/>
+          <path d="M0 216C55 216 45 88 100 88"/>
+          <path d="M0 216C55 216 45 152 100 152"/>
+          <path d="M0 216H100"/>
+          <path d="M0 216C55 216 45 280 100 280"/>
+          <path d="M0 216C55 216 45 344 100 344"/>
+          <path d="M0 216C55 216 45 408 100 408"/>
+        </svg>
+        <svg class="creature" viewBox="172 194 680 640">
+          <defs><linearGradient id="body" gradientUnits="userSpaceOnUse" x1="230" y1="210" x2="800" y2="800"><stop offset="0" stop-color="#9A7BFF"/><stop offset=".5" stop-color="#4C9BFF"/><stop offset="1" stop-color="#2FE0B5"/></linearGradient></defs>
+          <path class="shade" d="M512 200C722 200 846 316 846 500V790H178V500C178 316 302 200 512 200Z"/>
+          <path d="M512 200C722 200 846 316 846 500V758A70 70 0 0 1 706 758V612A62 62 0 0 0 582 612V758A70 70 0 0 1 442 758V612A62 62 0 0 0 318 612V758A70 70 0 0 1 178 758V500C178 316 302 200 512 200Z" fill="url(#body)"/>
+          <g class="lid">
+            <circle cx="512" cy="410" r="98" fill="#fff"/>
+            <g class="pupil"><circle cx="512" cy="410" r="44" fill="#1B1E40"/><circle cx="528" cy="394" r="13" fill="#fff"/></g>
+          </g>
+        </svg>
+      </div>
+      <nav aria-label="On this page">
+        <ul class="ideas">
+          <li><a class="done" href="https://github.com/1ucas/route-hub#cache">Response cache <small>Done</small></a></li>
+          <li><a href="#catalog">Catalog of approved MCPs</a></li>
+          <li><a href="#endpoints">Model endpoints</a></li>
+          <li><a href="#usage">Usage</a></li>
+          <li><a href="#import">Import from agents</a></li>
+          <li><a href="#switches">Tool switches</a></li>
+          <li><a href="#notifications">Sign-in notifications</a></li>
+        </ul>
+      </nav>
+    </div>
+
+    <section class="wrap ruled idea" id="catalog" aria-labelledby="catalog-title">
+      <h2 id="catalog-title">Catalog of approved MCPs</h2>
+      <div>
+        <p class="lead">A list of the MCPs your company has approved, to add with one click instead of typing a URL or a command.</p>
+        <ul>
+          <li>Each entry has a name, a description, the connection and the names of the secrets it needs. Never a secret value.</li>
+          <li>There are still no accounts and no telemetry.</li>
+        </ul>
+        <div class="open">
+          <h3>Still to decide</h3>
+          <ul>
+            <li>Does the list live in a file you import, or at an internal URL? A URL would be a new network access.</li>
+            <li>Does it only suggest MCPs, or also block the ones that aren't on it?</li>
+            <li>Who maintains it, and how does RouteHub learn that an approval was withdrawn?</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap ruled idea" id="endpoints" aria-labelledby="endpoints-title">
+      <h2 id="endpoints-title">Model endpoints</h2>
+      <div>
+        <p class="lead">Set the URL an agent uses for its models, such as your company's gateway, in the same place as its MCPs.</p>
+        <ul>
+          <li>RouteHub writes the setting to the agent's own config, with the same preview and backup as today.</li>
+          <li>Prompts and answers go straight from the agent to the endpoint. They don't pass through RouteHub.</li>
+        </ul>
+        <div class="open">
+          <h3>Still to decide</h3>
+          <ul>
+            <li>Which agents and settings does it cover?</li>
+            <li>Where is the key for an endpoint kept?</li>
+            <li>Is routing between endpoints ever worth having the traffic pass through RouteHub?</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap ruled idea" id="usage" aria-labelledby="usage-title">
+      <h2 id="usage-title">Usage</h2>
+      <div>
+        <p class="lead">See how your connections are doing: calls, errors and response times for each MCP, and later tokens for each model endpoint.</p>
+        <ul>
+          <li>Numbers only, never the content of a call, a prompt or an answer.</li>
+          <li>They're kept on your Mac. RouteHub still sends nothing about its use to anyone.</li>
+        </ul>
+        <div class="open">
+          <h3>Still to decide</h3>
+          <ul>
+            <li>How long are the numbers kept?</li>
+            <li>How do agents hand over the numbers about models?</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap ruled idea" id="import" aria-labelledby="import-title">
+      <h2 id="import-title">Import from agents</h2>
+      <div>
+        <p class="lead">Bring in the MCPs that Claude Code, Codex and OpenCode already have, instead of typing them again.</p>
+        <ul>
+          <li>You pick which ones to import.</li>
+          <li>Header and environment values go to the Keychain, never to RouteHub's config.</li>
+          <li>Sign-ins aren't copied. An MCP that uses one needs a new sign-in, once.</li>
+          <li>Removing the originals is a separate choice, with the same preview and backup as today. While they stay, the agent has those tools twice.</li>
+        </ul>
+        <div class="open">
+          <h3>Still to decide</h3>
+          <ul>
+            <li>What happens when two agents have the same MCP with different settings?</li>
+            <li>Does it read the configs of projects too, such as <code>.mcp.json</code>?</li>
+            <li>May an unsigned build remove the originals? It loses secrets when it quits.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap ruled idea" id="switches" aria-labelledby="switches-title">
+      <h2 id="switches-title">Tool switches</h2>
+      <div>
+        <p class="lead">Turn single tools on or off, so that agents load only the ones they need.</p>
+        <ul>
+          <li>Every tool is on by default, as today.</li>
+          <li>First comes one switch for all agents, then one per agent.</li>
+          <li>A tool that's off isn't listed, and a call to it is refused.</li>
+          <li>Open sessions are told that the list changed.</li>
+        </ul>
+        <div class="open">
+          <h3>Still to decide</h3>
+          <ul>
+            <li>Do tools that an MCP adds later start on or off?</li>
+            <li>How does RouteHub tell agents apart? The name an agent gives itself is enough for convenience, not for protection.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap ruled idea" id="notifications" aria-labelledby="notifications-title">
+      <h2 id="notifications-title">Sign-in notifications</h2>
+      <div>
+        <p class="lead">Know when an MCP needs a sign-in. Today only the app, its menu bar icon and the error that the agent gets say so.</p>
+        <ul>
+          <li>You get a macOS notification with a Connect button. The browser still opens only after a click.</li>
+          <li>There's one per MCP, until it connects again.</li>
+        </ul>
+        <div class="open">
+          <h3>Still to decide</h3>
+          <ul>
+            <li>When does RouteHub ask for the permission macOS requires?</li>
+            <li>Does an MCP that's down also get a notification?</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap ruled">
+    <ul>
+      <li><a href="./">Home</a></li>
+      <li><a href="https://github.com/1ucas/route-hub#readme">Documentation</a></li>
+      <li><a href="https://github.com/1ucas/route-hub/blob/main/LICENSE">Apache 2.0 license</a></li>
+      <li><a href="https://1ucas.github.io/">Made by Lucas Maciel</a></li>
+    </ul>
+    <p>Product names belong to their owners and only say what RouteHub works with. None of them made or endorsed it.</p>
+  </footer>
+</body>
+</html>

@@ -1,5 +1,7 @@
 # Roadmap
 
+<!-- The website shows the same ideas in docs/roadmap.html. Change both together. -->
+
 Planned for after the first version. Nothing here has code yet, and the first version has no
 hooks for it.
 
