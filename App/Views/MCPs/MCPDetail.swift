@@ -173,7 +173,7 @@ struct MCPDetail: View {
 
     /// Whether there is something to say. An MCP that is off has no tools, and no answers.
     private var hasCache: Bool {
-        !mcp.cachedAnswers.isEmpty || mcp.tools.contains { mcp.definition.cacheLimits[$0.name] != nil }
+        !mcp.cachedAnswers.isEmpty || mcp.enabledTools.contains { mcp.definition.cacheLimits[$0.name] != nil }
     }
 
     /// What the numbers do not explain: why there are fewer answers than expected, or what
@@ -291,21 +291,27 @@ private struct CachedAnswerRow: View {
 }
 
 private struct ToolRow: View {
+    @Environment(AppModel.self) private var model
     let tool: ToolSummary
     let mcp: MCPStatus
     @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 8) {
-            summary
-            CacheMenu(tool: tool, mcp: mcp)
+            summary.opacity(isOn ? 1 : 0.5)
+            // Still says what is set, which counts again when the tool is on.
+            CacheMenu(tool: tool, mcp: mcp).disabled(!isOn)
+            Toggle("Use \(tool.name)", isOn: Binding { isOn } set: { model.setEnabled($0, tool, of: mcp) })
+                .toggleStyle(HubToggleStyle(size: .small))
+                .help(isOn ? "Turn off for every agent" : "Turn on for every agent")
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 6)
+        .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .cardSurface(.sunken, border: isHovered ? .borderMuted : .clear, radius: Theme.Radius.medium)
         .onHover { isHovered = $0 }
     }
+
+    private var isOn: Bool { !mcp.definition.disabledTools.contains(tool.name) }
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 3) {

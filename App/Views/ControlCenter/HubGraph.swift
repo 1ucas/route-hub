@@ -169,7 +169,7 @@ extension MCPStatus {
     var shortStatus: (text: String, tone: Tone) {
         if isSigningIn { return ("Signing in…", .info) }
         return switch state {
-        case .connected: (tools.count == 1 ? "1 tool" : "\(tools.count) tools", .good)
+        case .connected: (enabledTools.count == 1 ? "1 tool" : "\(enabledTools.count) tools", .good)
         case .connecting: ("Connecting…", .neutral)
         case .needsSignIn: ("Sign-in needed", .warning)
         case .failed: ("Not connected", .danger)

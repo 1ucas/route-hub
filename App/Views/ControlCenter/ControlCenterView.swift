@@ -137,7 +137,7 @@ private struct Hero: View {
         return HStack(spacing: 10) {
             StatTile(
                 label: "MCPs online", value: on.count { $0.state == .connected }, total: on.count)
-            StatTile(label: "Tools", value: model.mcps.reduce(0) { $0 + $1.tools.count })
+            StatTile(label: "Tools", value: model.mcps.reduce(0) { $0 + $1.enabledTools.count })
             StatTile(
                 label: "Agents on", value: agentsOn,
                 total: agents.count { $0.state != .notInstalled || $0.isConnected },

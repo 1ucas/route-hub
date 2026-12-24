@@ -64,6 +64,7 @@ public struct MCPStatus: Identifiable, Hashable, Sendable {
     public let problem: String?
     /// True while the browser is open for a sign-in.
     public let isSigningIn: Bool
+    /// Every tool of the MCP, also the ones that are off.
     public let tools: [ToolSummary]
     /// Tool calls since the app started, the ones answered from the cache included.
     public internal(set) var callCount: Int
@@ -76,6 +77,11 @@ public struct MCPStatus: Identifiable, Hashable, Sendable {
     public let errorOutput: [String]
 
     public var id: String { definition.id }
+
+    /// The tools agents get: the ones that are on.
+    public var enabledTools: [ToolSummary] {
+        tools.filter { !definition.disabledTools.contains($0.name) }
+    }
 }
 
 /// An agent connected to the hub now.

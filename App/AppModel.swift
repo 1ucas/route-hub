@@ -117,6 +117,12 @@ final class AppModel {
         perform("“\(mcp.id)” could not be changed") { try await $0.setEnabled(isEnabled, for: mcp.id) }
     }
 
+    func setEnabled(_ isEnabled: Bool, _ tool: ToolSummary, of mcp: MCPStatus) {
+        perform("“\(tool.name)” could not be turned \(isEnabled ? "on" : "off")") {
+            try await $0.setEnabled(isEnabled, for: tool.name, of: mcp.id)
+        }
+    }
+
     /// Caches the answers of a tool for some time, or stops with nil.
     func setCacheLimit(_ limit: Duration?, for tool: ToolSummary, of mcp: MCPStatus) {
         perform("The cache of “\(tool.name)” could not be changed") {

@@ -262,9 +262,17 @@ struct CopyButton: View {
 }
 
 struct HubToggleStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
+    enum Size { case regular, small }
+    var size = Size.regular
+
+    func makeBody(configuration: Configuration) -> some View {
+        Face(
+            size: size == .regular ? CGSize(width: 42, height: 24) : CGSize(width: 32, height: 18),
+            configuration: configuration)
+    }
 
     private struct Face: View {
+        let size: CGSize
         let configuration: Configuration
         @Environment(\.isEnabled) private var isEnabled
 
@@ -274,12 +282,12 @@ struct HubToggleStyle: ToggleStyle {
                 Capsule()
                     .fill(isOn ? .confirm : .switchOff)
                     .shadow(color: .confirm.opacity(isOn ? 0.4 : 0), radius: 6)
-                    .frame(width: 42, height: 24)
+                    .frame(width: size.width, height: size.height)
                     .overlay(alignment: isOn ? .trailing : .leading) {
                         Circle()
                             .fill(isEnabled ? .white : .ink3)
                             .shadow(color: .black.opacity(0.25), radius: 2, y: 2)
-                            .frame(width: 20, height: 20)
+                            .frame(width: size.height - 4, height: size.height - 4)
                             .padding(2)
                     }
                     .contentShape(.capsule)
