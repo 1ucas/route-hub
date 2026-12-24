@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RouteHub: sign in to your MCPs once, use them in every coding agent</title>
+  <meta name="description" content="A free, native macOS app that connects to your MCPs once and shares them with Claude Code, Codex, OpenCode and every other coding agent on your Mac.">
+  <meta name="author" content="Lucas Maciel">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#080813">
+  <link rel="canonical" href="https://1ucas.github.io/route-hub/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="apple-touch-icon.png" type="image/png" sizes="180x180">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RouteHub">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://1ucas.github.io/route-hub/">
+  <meta property="og:title" content="Sign in to your MCPs once. Use them in every coding agent.">
+  <meta property="og:description" content="RouteHub is a free, native macOS app that shares your MCPs with Claude Code, Codex, OpenCode and more. No account, no telemetry.">
+  <meta property="og:image" content="https://1ucas.github.io/route-hub/images/og.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="RouteHub. Sign in to your MCPs once. Use them in every coding agent.">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "RouteHub",
+    "description": "A free, native macOS app that connects to your MCPs once and shares them with every coding agent.",
+    "url": "https://1ucas.github.io/route-hub/",
+    "image": "https://1ucas.github.io/route-hub/images/og.png",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "macOS 15 or later",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "author": { "@type": "Person", "name": "Lucas Maciel", "url": "https://1ucas.github.io/" }
+  }
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --night: #080813;
+      --panel: #0E101E;
+      --ink: #F5F6FC;
+      --soft: #B9BED6;
+      --dim: #8F95B2;
+      --line: rgb(160 170 220 / .18);
+      --violet: #A79BFF;
+      --mint: #4EE6A8;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --gutter: clamp(16px, 4vw, 40px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body, h1, h2, h3, p, ul, ol, dl, dd, figure, pre, fieldset { margin: 0; padding: 0; }
+    ul, ol { list-style: none; }
+    fieldset { border: 0; min-width: 0; }
+    img, svg { display: block; }
+    a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px; text-decoration-color: var(--dim); }
+    a:hover { text-decoration-color: currentColor; }
+    :focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; border-radius: 6px; }
+
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    body {
+      background: var(--night);
+      color: var(--soft);
+      font: 400 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3 { color: var(--ink); text-wrap: balance; }
+    h1 { font-size: clamp(2.375rem, 5.6vw, 4.5rem); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; }
+    h2 { font-size: clamp(1.75rem, 3.4vw, 2.625rem); font-weight: 700; line-height: 1.1; letter-spacing: -.028em; }
+    h3 { font-size: 1.0625rem; font-weight: 600; line-height: 1.4; }
+    p, dd, figcaption { text-wrap: pretty; }
+    code, pre { font-family: var(--mono); }
+    p code, dd code { font-size: .9em; color: var(--ink); }
+
+    .wrap { max-width: 1200px; margin-inline: auto; padding-inline: var(--gutter); }
+    .ruled { background: linear-gradient(var(--line), var(--line)) top / calc(100% - 2 * var(--gutter)) 1px no-repeat; }
+    .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    /* Header */
+    .top { display: flex; align-items: center; justify-content: space-between; padding-block: 22px; }
+    .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 1.125rem; font-weight: 700; letter-spacing: -.02em; }
+    .brand img { width: 28px; height: 28px; }
+    .top nav { display: flex; gap: 24px; font-size: .9375rem; }
+    .top nav a { text-decoration: none; }
+    .top nav a:hover { color: var(--ink); }
+
+    /* Hero */
+    .hero { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 28px 64px; align-items: end; padding-block: clamp(32px, 6vw, 72px) clamp(40px, 5vw, 64px); }
+    .hero h1 span { display: block; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+    .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font-size: 1rem; font-weight: 600; text-decoration: none; }
+    .button:hover { border-color: var(--dim); }
+    .button.main { background: var(--ink); border-color: var(--ink); color: var(--night); }
+    .button.main:hover { background: #fff; }
+
+    /* The map. Rows sit at fixed heights, so the wires only ever stretch sideways:
+       agents at 58, 148 and 238, MCPs at 28, 108, 188 and 268, out of 296. */
+    .demo { padding-bottom: clamp(72px, 10vw, 128px); }
+    .map { display: grid; grid-template-columns: 208px minmax(0, 1fr) 208px; height: 296px; }
+    .nodes { display: flex; flex-direction: column; justify-content: center; }
+    .agents { gap: 34px; }
+    .mcps { gap: 24px; }
+    .nodes li { height: 56px; padding: 0 16px; display: flex; flex-direction: column; justify-content: center; background: var(--panel); border: 1.5px solid rgb(167 155 255 / .38); border-radius: 16px; line-height: 1.3; white-space: nowrap; }
+    .mcps li { border-color: rgb(78 230 168 / .38); }
+    .nodes b { color: var(--ink); font-size: 1rem; font-weight: 600; }
+    .nodes small { font-size: .8125rem; color: var(--dim); }
+    .middle { position: relative; }
+    .wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .wires path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+    .tangle { stroke: #7B819F; stroke-width: 1.5; }
+    .rail { stroke: var(--line); stroke-width: 2; }
+    .flow { stroke-width: 2.5; stroke-dasharray: 7 13; animation: flow 1.3s linear infinite; }
+    .creature { position: absolute; left: 50%; top: 148px; width: 164px; height: auto; transform: translate(-50%, -42%); overflow: visible; }
+    .shade { fill: var(--night); }
+    .demo:has(#hub:not(:checked)) .shade { opacity: 0; }
+    .lid { transform-origin: 512px 410px; animation: blink 6s linear infinite; }
+    .pupil { transform: translate(var(--look-x, 22px), var(--look-y, 0)); transition: transform .12s ease-out; }
+
+    .tangle, .routes, .creature, .lid { transition: opacity .45s ease, filter .45s ease, transform .3s ease; }
+    .tangle { opacity: 0; }
+    .demo:has(#hub:not(:checked)) .tangle { opacity: 1; }
+    .demo:has(#hub:not(:checked)) .routes { opacity: 0; }
+    .demo:has(#hub:not(:checked)) .creature { opacity: .38; filter: saturate(.2); }
+    .demo:has(#hub:not(:checked)) .lid { animation: none; transform: scaleY(.07); }
+    .demo:has(#hub:checked) .off, .demo:has(#hub:not(:checked)) .on { display: none; }
+    .tally .states { display: grid; }
+    .tally .states > * { grid-area: 1 / 1; }
+    .demo:has(#hub) .tally .states > * { display: block; }
+    .demo:has(#hub:checked) .tally .off, .demo:has(#hub:not(:checked)) .tally .on { visibility: hidden; }
+
+    .tally { display: flex; align-items: center; justify-content: center; gap: 16px; width: fit-content; margin: 44px auto 0; cursor: pointer; }
+    .tally input { appearance: none; flex: none; width: 60px; height: 34px; margin: 0; border-radius: 17px; background: #34384F; position: relative; cursor: pointer; transition: background .2s; }
+    .tally input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 28px; height: 28px; border-radius: 50%; background: #fff; transition: transform .2s; }
+    .tally input:checked { background: #34C77B; }
+    .tally input:checked::before { transform: translateX(26px); }
+    .tally input:focus-visible { border-radius: 17px; }
+    .tally strong { display: block; color: var(--ink); font-size: 1.375rem; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; }
+    .tally .why { font-size: .9375rem; }
+
+    /* The app */
+    .app { padding-bottom: clamp(72px, 10vw, 128px); }
+    .views { display: flex; width: fit-content; margin-top: 24px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; }
+    .views label { padding: 8px 18px; border-radius: 10px; font-size: .9375rem; font-weight: 600; line-height: 1.5; cursor: pointer; }
+    .views label:hover { color: var(--ink); }
+    .views input:checked + label { background: var(--ink); color: var(--night); }
+    .views input:focus-visible + label { outline: 2px solid var(--violet); outline-offset: 3px; }
+    .view { display: none; margin-top: 24px; }
+    .app:has(#view-center:checked) .view-center,
+    .app:has(#view-agent:checked) .view-agent,
+    .app:has(#view-mcps:checked) .view-mcps { display: block; }
+    .view img { width: 100%; height: auto; border-radius: 1.1%/1.76%; box-shadow: 0 0 0 1px var(--line); }
+    .view figcaption { margin-top: 18px; max-width: 64ch; }
+
+    /* On your Mac */
+    .local { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 32px 64px; padding-block: clamp(56px, 7vw, 96px); }
+    .local h2 + p { margin-top: 16px; }
+    .local dl { display: grid; gap: 28px; }
+    .local dt { color: var(--ink); font-weight: 600; }
+    .local dd { margin-top: 4px; max-width: 62ch; }
+
+    /* Build */
+    .build { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 32px 64px; padding-block: clamp(56px, 7vw, 96px); }
+    .build h2 + p { margin-top: 16px; }
+    .steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; counter-reset: step; }
+    .steps li { counter-increment: step; }
+    .steps h3::before { content: counter(step) ". "; color: var(--dim); font-variant-numeric: tabular-nums; }
+    .steps p { margin-top: 4px; max-width: 62ch; }
+    .code { position: relative; margin-top: 12px; }
+    .code pre { padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font-size: .84375rem; line-height: 1.7; overflow-x: auto; }
+    .code + p { margin-top: 12px; }
+    .copy { position: absolute; top: 9px; right: 9px; min-height: 34px; padding: 0 12px; background: var(--night); border: 1px solid var(--line); border-radius: 8px; color: var(--soft); font-family: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; }
+    .copy:hover { color: var(--ink); border-color: var(--dim); }
+
+    footer { padding-block: 32px 48px; font-size: .875rem; color: var(--dim); }
+    footer ul { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--soft); }
+    footer p { margin-top: 16px; max-width: 76ch; }
+
+    @keyframes flow { to { stroke-dashoffset: -20; } }
+    @keyframes blink { 0%, 46%, 50%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.07); } }
+
+    @media (max-width: 860px) {
+      .hero, .local, .build { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .map { grid-template-columns: 116px minmax(0, 1fr) 116px; }
+      .nodes li { padding: 0 11px; border-radius: 14px; }
+      .nodes b { font-size: .875rem; }
+      .nodes small { font-size: .75rem; }
+      .creature { width: 84px; }
+      .button { flex: 1 1 auto; justify-content: center; padding-inline: 16px; }
+      .tally { margin-top: 32px; }
+      .tally strong { font-size: 1.1875rem; }
+      .views { width: auto; }
+      .views label { flex: 1 1 auto; padding-inline: 8px; text-align: center; font-size: .875rem; }
+      /* The whole window is too small to read here, so show the part that matters. */
+      .view-agent img, .view-mcps img { aspect-ratio: 1; object-fit: cover; border-radius: 14px; }
+      .view-mcps img { object-position: 47% 0; }
+      .code pre { padding-bottom: 58px; }
+      .copy { top: auto; bottom: 9px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="wrap top">
+    <span class="brand"><img src="favicon.svg" alt="" width="28" height="28">RouteHub</span>
+    <nav aria-label="Main">
+      <a href="#build">Build it</a>
+      <a href="https://github.com/1ucas/route-hub">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <h1><span>Sign in to your MCPs once.</span> <span>Use them in every coding agent.</span></h1>
+      <div>
+        <p>RouteHub is a free, native macOS app. It connects to your MCPs and shares them with Claude Code, Codex, OpenCode and any other agent that can start a local MCP.</p>
+        <div class="actions">
+          <a class="button main" href="#build">Build from source</a>
+          <a class="button" href="https://github.com/1ucas/route-hub">View on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section class="wrap demo" aria-label="Sign-ins with and without RouteHub">
+      <div class="map">
+        <ul class="nodes agents" aria-label="Agents">
+          <li><b>Claude Code</b><small><span class="off">4 sign-ins</span><span class="on">No sign-ins</span></small></li>
+          <li><b>Codex</b><small><span class="off">4 sign-ins</span><span class="on">No sign-ins</span></small></li>
+          <li><b>OpenCode</b><small><span class="off">4 sign-ins</span><span class="on">No sign-ins</span></small></li>
+        </ul>
+        <div class="middle" aria-hidden="true">
+          <svg class="wires" viewBox="0 0 100 296" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="to-hub" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="50" y2="0"><stop offset="0" stop-color="#8B7CFF"/><stop offset="1" stop-color="#47A8FF"/></linearGradient>
+              <linearGradient id="from-hub" gradientUnits="userSpaceOnUse" x1="50" y1="0" x2="100" y2="0"><stop offset="0" stop-color="#47C8FF"/><stop offset="1" stop-color="#3CE6B4"/></linearGradient>
+            </defs>
+            <path class="tangle" d="M0 58C50 58 50 28 100 28M0 58C50 58 50 108 100 108M0 58C50 58 50 188 100 188M0 58C50 58 50 268 100 268M0 148C50 148 50 28 100 28M0 148C50 148 50 108 100 108M0 148C50 148 50 188 100 188M0 148C50 148 50 268 100 268M0 238C50 238 50 28 100 28M0 238C50 238 50 108 100 108M0 238C50 238 50 188 100 188M0 238C50 238 50 268 100 268"/>
+            <g class="routes">
+              <path class="rail" d="M0 58C25 58 25 148 50 148M0 148H50M0 238C25 238 25 148 50 148M50 148C75 148 75 28 100 28M50 148C75 148 75 108 100 108M50 148C75 148 75 188 100 188M50 148C75 148 75 268 100 268"/>
+              <path class="flow" stroke="url(#to-hub)" d="M0 58C25 58 25 148 50 148M0 148H50M0 238C25 238 25 148 50 148"/>
+              <path class="flow" stroke="url(#from-hub)" d="M50 148C75 148 75 28 100 28M50 148C75 148 75 108 100 108M50 148C75 148 75 188 100 188M50 148C75 148 75 268 100 268"/>
+            </g>
+          </svg>
+          <svg class="creature" viewBox="172 194 680 640">
+            <defs><linearGradient id="body" gradientUnits="userSpaceOnUse" x1="230" y1="210" x2="800" y2="800"><stop offset="0" stop-color="#9A7BFF"/><stop offset=".5" stop-color="#4C9BFF"/><stop offset="1" stop-color="#2FE0B5"/></linearGradient></defs>
+            <path class="shade" d="M512 200C722 200 846 316 846 500V790H178V500C178 316 302 200 512 200Z"/>
+            <path d="M512 200C722 200 846 316 846 500V758A70 70 0 0 1 706 758V612A62 62 0 0 0 582 612V758A70 70 0 0 1 442 758V612A62 62 0 0 0 318 612V758A70 70 0 0 1 178 758V500C178 316 302 200 512 200Z" fill="url(#body)"/>
+            <g class="lid">
+              <circle cx="512" cy="410" r="98" fill="#fff"/>
+              <g class="pupil"><circle cx="512" cy="410" r="44" fill="#1B1E40"/><circle cx="528" cy="394" r="13" fill="#fff"/></g>
+            </g>
+          </svg>
+        </div>
+        <ul class="nodes mcps" aria-label="MCPs">
+          <li><b>linear</b><small><span class="off">3 connections</span><span class="on">1 connection</span></small></li>
+          <li><b>notion</b><small><span class="off">3 connections</span><span class="on">1 connection</span></small></li>
+          <li><b>sentry</b><small><span class="off">3 connections</span><span class="on">1 connection</span></small></li>
+          <li><b>figma</b><small><span class="off">3 connections</span><span class="on">1 connection</span></small></li>
+        </ul>
+      </div>
+      <label class="tally">
+        <input type="checkbox" role="switch" id="hub" aria-label="RouteHub" autocomplete="off" checked>
+        <span class="states">
+          <span class="on"><strong>With RouteHub, 4 sign-ins</strong><span class="why">One per MCP, for every agent.</span></span>
+          <span class="off"><strong>Without RouteHub, 12 sign-ins</strong><span class="why">Every MCP, again in every agent.</span></span>
+        </span>
+      </label>
+      <script>
+        // Without motion, or without this script, the map simply shows RouteHub on.
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.getElementById('hub').checked = false;
+      </script>
+    </section>
+
+    <section class="wrap app" aria-labelledby="app-title">
+      <h2 id="app-title">Your agents, your MCPs, one window</h2>
+      <fieldset class="views">
+        <legend class="hidden">Choose a screen of the app</legend>
+        <input class="hidden" type="radio" name="view" id="view-center" checked><label for="view-center">Control Center</label>
+        <input class="hidden" type="radio" name="view" id="view-agent"><label for="view-agent">Turn on an agent</label>
+        <input class="hidden" type="radio" name="view" id="view-mcps"><label for="view-mcps">MCPs</label>
+      </fieldset>
+      <figure class="view view-center">
+        <img src="images/control-center.webp" width="2000" height="1250" alt="The Control Center: Claude Code and Codex on the left, the hub in the middle, and four connected MCPs on the right.">
+        <figcaption>See which agents are on, which MCPs are connected and how many tools they share. Each agent has one switch.</figcaption>
+      </figure>
+      <figure class="view view-agent">
+        <img src="images/turn-on-agent.webp" width="2000" height="1250" loading="lazy" alt="A preview of the change to Codex's config.toml, two added lines, with the buttons Cancel and Apply change.">
+        <figcaption>Turning on an agent adds one entry to its config. You see the change before it's made, and a backup is kept.</figcaption>
+      </figure>
+      <figure class="view view-mcps">
+        <img src="images/mcps.webp" width="2000" height="1250" loading="lazy" alt="The MCPs page, with the 16 tools of the Linear MCP and labels on the ones that only read.">
+        <figcaption>Add an MCP with a sign-in, an API key or a local command. Then browse its tools and see which ones only read.</figcaption>
+      </figure>
+    </section>
+
+    <section class="wrap ruled local" aria-labelledby="local-title">
+      <div>
+        <h2 id="local-title">Everything runs on your Mac</h2>
+        <p>No account, no telemetry, no update checks. RouteHub connects only to the MCPs you add and the sign-in servers they name.</p>
+      </div>
+      <dl>
+        <div>
+          <dt>Secrets stay in the Keychain</dt>
+          <dd>That covers sign-in tokens, API keys and environment values. It needs a build signed with your Apple team. Without one, RouteHub keeps them in memory until it quits.</dd>
+        </div>
+        <div>
+          <dt>Agents connect through a local socket</dt>
+          <dd>It's in a folder that only your user can read. RouteHub has no HTTP port, except one on <code>127.0.0.1</code> that receives the browser while you sign in.</dd>
+        </div>
+        <div>
+          <dt>One MCP going down doesn't stop the others</dt>
+          <dd>RouteHub keeps trying to reconnect, with pauses of up to a minute.</dd>
+        </div>
+        <div>
+          <dt>A failed tool call is never repeated</dt>
+          <dd>It may already have changed something, so the agent gets an error that says what to do.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="wrap ruled build" id="build" aria-labelledby="build-title">
+      <div>
+        <h2 id="build-title">Build it with Xcode</h2>
+        <p>There's no download yet. You need macOS 15 or later and Xcode 26.2 or later.</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3>Get the code and build the app</h3>
+          <div class="code"><pre><code>git clone https://github.com/1ucas/route-hub.git
+cd route-hub
+xcodebuild -project RouteHub.xcodeproj -scheme RouteHub \
+  -configuration Release -derivedDataPath .build/app build</code></pre></div>
+          <p>To keep secrets in the Keychain, <a href="https://github.com/1ucas/route-hub#signing">set your signing team</a> first.</p>
+        </li>
+        <li>
+          <h3>Move it to Applications and open it</h3>
+          <p>Do this before you turn on an agent, because agents store the path of the app.</p>
+          <div class="code"><pre><code>mv .build/app/Build/Products/Release/RouteHub.app /Applications/
+open /Applications/RouteHub.app</code></pre></div>
+        </li>
+        <li>
+          <h3>Add your MCPs and turn on your agents</h3>
+          <p>Claude Code, Codex and OpenCode each have a switch. For any other agent that can start a local MCP, add this to its config:</p>
+          <div class="code"><pre><code>{
+  "mcpServers": {
+    "routehub": {
+      "command": "/Applications/RouteHub.app/Contents/MacOS/routehub-connector"
+    }
+  }
+}</code></pre></div>
+        </li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="wrap ruled">
+    <ul>
+      <li><a href="https://github.com/1ucas/route-hub#readme">Documentation</a></li>
+      <li><a href="https://github.com/1ucas/route-hub/blob/main/ROADMAP.md">Roadmap</a></li>
+      <li><a href="https://github.com/1ucas/route-hub/blob/main/LICENSE">Apache 2.0 license</a></li>
+      <li><a href="https://1ucas.github.io/">Made by Lucas Maciel</a></li>
+    </ul>
+    <p>Product names belong to their owners and only say what RouteHub works with. None of them made or endorsed it.</p>
+  </footer>
+
+  <script>
+    const hub = document.getElementById('hub');
+    const map = document.querySelector('.map');
+    const creature = document.querySelector('.creature');
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // The map starts as a tangle. Turn RouteHub on once it's in view, unless the visitor gets to the switch first.
+    if (!calm) {
+      let touched = false;
+      hub.addEventListener('change', () => { touched = true; });
+      new IntersectionObserver((entries, observer) => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        observer.disconnect();
+        setTimeout(() => { if (!touched) hub.checked = true; }, 1800);
+      }, { threshold: .6 }).observe(map);
+
+      // The eye follows the pointer.
+      addEventListener('pointermove', event => {
+        const box = creature.getBoundingClientRect();
+        const x = event.clientX - (box.left + box.width / 2);
+        const y = event.clientY - (box.top + box.height * .34);
+        const reach = Math.min(1, Math.hypot(x, y) / 160) * 40;
+        const angle = Math.atan2(y, x);
+        creature.style.setProperty('--look-x', `${Math.cos(angle) * reach}px`);
+        creature.style.setProperty('--look-y', `${Math.sin(angle) * reach}px`);
+      }, { passive: true });
+    }
+
+    for (const block of document.querySelectorAll('.code')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'copy';
+      button.textContent = 'Copy';
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(block.querySelector('code').textContent);
+          button.textContent = 'Copied';
+        } catch {
+          button.textContent = 'Copy failed';
+        }
+        setTimeout(() => { button.textContent = 'Copy'; }, 1600);
+      });
+      block.append(button);
+    }
+  </script>
+</body>
+</html>
