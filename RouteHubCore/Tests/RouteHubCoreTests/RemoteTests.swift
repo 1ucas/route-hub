@@ -105,6 +105,24 @@ struct RemoteTests {
         await test.hub.stop()
     }
 
+    @Test("A server that answers discovery with a failed tool call works, with one sign-in")
+    func misreadDiscovery() async throws {
+        let server = try await RemoteMCP(.oauth)
+        server.change { $0.misreadsDiscovery = true }
+        let browser = Browser()
+        let test = try await TestHub(redirectURI: redirectURI(), openBrowser: browser.open)
+        try await test.hub.add(oauth("remote", server))
+        try await test.wait(for: "remote", toBe: .needsSignIn)
+        await test.hub.signIn("remote")
+        try await test.wait(for: "remote", toBe: .connected)
+        #expect(browser.openedURLs.count == 1)
+        #expect(server.snapshot.registrations == 1)
+        #expect(server.snapshot.discoveries == 1)
+        let agent = try await test.connectAgent()
+        #expect(try await agent.call("remote__search").text == "found")
+        await test.hub.stop()
+    }
+
     // MARK: Sign-in
 
     @Test("In the background nothing opens the browser or registers a client")

@@ -125,6 +125,8 @@ final class RemoteMCP: Sendable {
         var acceptsRegistration = true
         var acceptsRefresh = true
         var tokenLifetime = 3600
+        /// Answers `server/discover` with the result of a failed tool call, as Xcode does.
+        var misreadsDiscovery = false
         var validTokens: Set<String> = []
         var sessions: Set<String> = []
         // What the tests look at.
@@ -133,6 +135,7 @@ final class RemoteMCP: Sendable {
         var authorizations: [String] = []
         var calls = 0
         var requests = 0
+        var discoveries = 0
     }
 
     private let state: Mutex<State>
@@ -207,6 +210,12 @@ final class RemoteMCP: Sendable {
                     "protocolVersion": "2025-06-18", "capabilities": ["tools": [String: Any]()],
                     "serverInfo": ["name": "remote", "version": "1"],
                 ], headers: ["Mcp-Session-Id": session])
+        }
+        if method == "server/discover" {
+            change { $0.discoveries += 1 }
+            if snapshot.misreadsDiscovery {
+                return result(["content": [["type": "text", "text": "unknown method"]], "isError": true])
+            }
         }
         guard let session = request.headers["mcp-session-id"] else { return .init(status: 400) }
         guard snapshot.sessions.contains(session) else { return .init(status: 404) }

@@ -181,6 +181,52 @@ struct HubTests {
         await test.hub.stop()
     }
 
+    @Test("An MCP that answers discovery with a failed tool call works, and is not asked again")
+    func misreadDiscovery() async throws {
+        let test = try await TestHub()
+        let log = test.home.url.appending(path: "log")
+        try await test.hub.add(
+            Fixture.definition("old", "--misreads-discovery", "--log", log.path(percentEncoded: false)))
+        let status = try await test.wait(for: "old", toBe: .connected)
+        #expect(status.tools.map(\.name) == ["old_tool"])
+        let connecting = ["initialize", "notifications/initialized", "tools/list"]
+        #expect(try Fixture.methods(in: log) == ["server/discover"] + connecting)
+
+        // The tool quits, so the hub starts the MCP again.
+        let agent = try await test.connectAgent()
+        #expect(try await agent.call("old__old_tool").isError)
+        try await waitUntilTrue("the MCP is connected again") {
+            try Fixture.methods(in: log).filter { $0 == "tools/list" }.count == 2
+        }
+        try await test.wait(for: "old", toBe: .connected)
+        #expect(
+            try Fixture.methods(in: log).filter { $0 != "tools/call" && $0 != "ping" }
+                == ["server/discover"] + connecting + connecting)
+        await test.hub.stop()
+    }
+
+    @Test(
+        "Only discovery is a reason for the older handshake, and it is not kept when it fails",
+        arguments: ["--refuses-discovery", "--misreads-discovery"])
+    func unreadableTools(discovery: String) async throws {
+        let test = try await TestHub()
+        let log = test.home.url.appending(path: "log")
+        try await test.hub.add(
+            Fixture.definition(
+                "old", discovery, "--unreadable-tools", "--log", log.path(percentEncoded: false)))
+        let negotiation = try await waitUntil("the MCP was tried twice") {
+            let methods = try Fixture.methods(in: log)
+                .filter { ["server/discover", "initialize"].contains($0) }
+            return methods.count >= 4 ? methods : nil
+        }
+        #expect(
+            negotiation.prefix(4) == ["server/discover", "initialize", "server/discover", "initialize"])
+        try await waitUntilTrue("the problem is shown") {
+            try await test.status(of: "old").problem?.contains("ListTools") == true
+        }
+        await test.hub.stop()
+    }
+
     @Test("Secret environment values reach the process, and neither the config nor the status")
     func environment() async throws {
         let test = try await TestHub()

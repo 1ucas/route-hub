@@ -38,6 +38,12 @@ enum Fixture {
             connection: .command(
                 executable: executable, arguments: arguments, environmentNames: environmentNames))
     }
+
+    /// The methods a fixture with `--log` has received, in all its runs.
+    static func methods(in log: URL) throws -> [String] {
+        guard FileManager.default.fileExists(atPath: log.path(percentEncoded: false)) else { return [] }
+        return try String(contentsOf: log, encoding: .utf8).split(separator: "\n").map(String.init)
+    }
 }
 
 /// A hub in a temporary home, with memory instead of the Keychain and no browser.
