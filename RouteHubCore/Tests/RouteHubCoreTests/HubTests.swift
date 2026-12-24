@@ -140,7 +140,7 @@ struct HubTests {
         let test = try await TestHub()
         try await test.hub.add(Fixture.definition("local", "--paged"))
         let status = try await test.wait(for: "local", toBe: .connected)
-        #expect(status.tools.map(\.name) == ["echo", "environment", "slow", "pid", "add_tool", "quit"])
+        #expect(status.tools.map(\.name) == ["echo", "environment", "slow", "pid", "add_tool", "quit", "calls"])
         await test.hub.stop()
     }
 
@@ -149,7 +149,7 @@ struct HubTests {
         let test = try await TestHub()
         try await test.hub.add(Fixture.definition("local"))
         let tools = try await test.wait(for: "local", toBe: .connected).tools
-        #expect(tools.filter(\.isReadOnly).map(\.name) == ["echo"])
+        #expect(tools.filter(\.isReadOnly).map(\.name) == ["echo", "calls"])
         #expect(tools.filter(\.isDestructive).map(\.name) == ["quit"])
         await test.hub.stop()
     }

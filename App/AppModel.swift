@@ -117,6 +117,15 @@ final class AppModel {
         perform("“\(mcp.id)” could not be changed") { try await $0.setEnabled(isEnabled, for: mcp.id) }
     }
 
+    /// Caches the answers of a tool for some time, or stops with nil.
+    func setCacheLimit(_ limit: Duration?, for tool: ToolSummary, of mcp: MCPStatus) {
+        perform("The cache of “\(tool.name)” could not be changed") {
+            try await $0.setCacheLimit(limit, for: tool.name, of: mcp.id)
+        }
+    }
+
+    func clearCache(of mcp: MCPStatus) { perform("") { await $0.clearCache(of: mcp.id) } }
+
     func signIn(_ mcp: MCPStatus) { perform("") { await $0.signIn(mcp.id) } }
     /// Tries again now. Also cancels a sign-in.
     func reconnect(_ mcp: MCPStatus) { perform("") { await $0.reconnect(mcp.id) } }

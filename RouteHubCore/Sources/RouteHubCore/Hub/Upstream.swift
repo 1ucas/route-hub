@@ -336,6 +336,11 @@ final class Upstream {
         } while refresh == .runningAndStale
     }
 
+    /// Whether the MCP says that a tool changes nothing.
+    func isReadOnly(_ tool: String) -> Bool {
+        tools.first { $0.name == tool }?.annotations.readOnlyHint == true
+    }
+
     /// Calls a tool. A call that fails is never sent again: it may have had an effect.
     func call(_ tool: String, arguments: [String: Value]?) async throws -> CallTool.Result {
         guard let client else { return .failure(unavailableMessage) }

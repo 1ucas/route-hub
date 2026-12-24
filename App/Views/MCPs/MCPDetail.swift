@@ -8,6 +8,7 @@ struct MCPDetail: View {
 
     @State private var filter = ""
     @State private var showsOutput: Bool?
+    @State private var showsCache = false
     @State private var isRemoving = false
 
     var body: some View {
@@ -15,6 +16,7 @@ struct MCPDetail: View {
             header
             connection
             problem
+            if !mcp.definition.cacheLimits.isEmpty { cache }
             tools
             if !mcp.errorOutput.isEmpty { output }
         }
@@ -153,7 +155,7 @@ struct MCPDetail: View {
                 }
                 // Two columns in a wide window.
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 480), spacing: 6)], spacing: 6) {
-                    ForEach(found) { ToolRow(tool: $0, prefix: mcp.id) }
+                    ForEach(found) { ToolRow(tool: $0, mcp: mcp) }
                 }
                 if found.isEmpty { Text("No tool matches “\(filter)”.").noteStyle() }
             }
@@ -165,6 +167,50 @@ struct MCPDetail: View {
             || [tool.name, tool.title, tool.description].contains {
                 $0?.localizedStandardContains(filter) == true
             }
+    }
+
+    // MARK: Cache
+
+    private var cache: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 4) {
+                Text(cacheSummary).font(.system(size: 12)).foregroundStyle(.ink3)
+                Spacer(minLength: 0)
+                if !mcp.cachedAnswers.isEmpty {
+                    Button(showsCache ? "Hide answers" : "Show answers") { showsCache.toggle() }
+                        .buttonStyle(.link())
+                    Button("Clear") { model.clearCache(of: mcp) }
+                        .buttonStyle(.link(.danger))
+                        .help("The next calls ask the MCP again")
+                }
+            }
+            .padding(.leading, 2)
+            if showsCache, !mcp.cachedAnswers.isEmpty {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(mcp.cachedAnswers) { CachedAnswerRow(answer: $0) }
+                    }
+                    .padding(12)
+                }
+                .frame(maxHeight: 180)
+                .fixedSize(horizontal: false, vertical: true)
+                .cardSurface(.sunken, radius: Theme.Radius.medium)
+            }
+        }
+    }
+
+    private var cacheSummary: String {
+        let answers = mcp.cachedAnswers
+        let hits = mcp.cacheHitCount
+        let size = answers.reduce(0) { $0 + $1.size }.formatted(.byteCount(style: .memory))
+        let kept =
+            switch answers.count {
+            case 0: "No answers in the cache"
+            case 1: "1 answer in the cache, \(size)"
+            default: "\(answers.count) answers in the cache, \(size)"
+            }
+        guard hits > 0 else { return kept }
+        return kept + " · \(hits.formatted()) \(hits == 1 ? "call" : "calls") answered from it"
     }
 
     // MARK: Output
@@ -198,15 +244,50 @@ struct MCPDetail: View {
     }
 }
 
+private struct CachedAnswerRow: View {
+    let answer: CachedAnswer
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(answer.tool).foregroundStyle(.ink1).layoutPriority(1)
+            Text(answer.arguments ?? "no arguments")
+                .foregroundStyle(.ink3)
+                .truncationMode(.tail)
+                .help(answer.arguments ?? "")
+            Spacer(minLength: 0)
+            // Counts down by itself.
+            Text("\(answer.size.formatted(.byteCount(style: .memory))) · \(answer.expiresAt, style: .relative) left")
+                .monospacedDigit()
+                .foregroundStyle(.ink3)
+                .fixedSize()
+        }
+        .font(.system(size: 11.5, design: .monospaced))
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct ToolRow: View {
     let tool: ToolSummary
-    let prefix: String
+    let mcp: MCPStatus
     @State private var isHovered = false
 
     var body: some View {
+        HStack(spacing: 8) {
+            summary
+            CacheMenu(tool: tool, mcp: mcp)
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .padding(.vertical, 9)
+        .cardSurface(.sunken, border: isHovered ? .borderMuted : .clear, radius: Theme.Radius.medium)
+        .onHover { isHovered = $0 }
+    }
+
+    private var summary: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 8) {
-                Text(prefix + "__" + tool.name)
+                Text(mcp.id + "__" + tool.name)
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.ink1)
                     .lineLimit(1)
@@ -222,12 +303,56 @@ private struct ToolRow: View {
                     .help(description)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface(.sunken, border: isHovered ? .borderMuted : .clear, radius: Theme.Radius.medium)
-        .onHover { isHovered = $0 }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Turns the cache of a tool on, and says for how long, in one choice.
+private struct CacheMenu: View {
+    @Environment(AppModel.self) private var model
+    let tool: ToolSummary
+    let mcp: MCPStatus
+
+    var body: some View {
+        Menu {
+            // The user decides: what the MCP says about a tool is only a hint.
+            Section(
+                tool.isReadOnly
+                    ? "Answer a repeated call from memory for"
+                    : "Not marked read-only: a repeated call won’t run again"
+            ) {
+                Picker(
+                    "Answer a repeated call from memory for",
+                    selection: Binding { limit } set: { model.setCacheLimit($0, for: tool, of: mcp) }
+                ) {
+                    Text("Don’t cache").tag(Duration?.none)
+                    ForEach(options, id: \.self) { Text(name(of: $0)).tag(Duration?.some($0)) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+        } label: {
+            Text(limit.map { "Cached \(name(of: $0))" } ?? "Cache")
+        }
+        .menuStyle(.button)
+        .buttonStyle(.link(limit == nil ? .plain : .accent))
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Cache of \(tool.name)")
+        .accessibilityValue(limit.map(name) ?? "Off")
+    }
+
+    private var limit: Duration? { mcp.definition.cacheLimits[tool.name] }
+
+    /// With the current one, which can be another when the config was edited by hand.
+    private var options: [Duration] {
+        let common: Set<Duration> = [.seconds(60), .seconds(5 * 60), .seconds(60 * 60), .seconds(24 * 60 * 60)]
+        return common.union(limit.map { [$0] } ?? []).sorted()
+    }
+
+    private func name(of limit: Duration) -> String {
+        limit.formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .wide))
     }
 }
 

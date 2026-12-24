@@ -29,17 +29,34 @@ public struct ToolSummary: Hashable, Identifiable, Sendable {
     }
 }
 
+/// An answer that is kept to repeat, without its content.
+public struct CachedAnswer: Identifiable, Hashable, Sendable {
+    static let maximumArgumentsLength = 300
+
+    public let id: UUID
+    /// The name the MCP gave the tool.
+    public let tool: String
+    /// The start of the arguments, as JSON. Nil when there are none.
+    public let arguments: String?
+    /// In bytes.
+    public let size: Int
+    public let expiresAt: Date
+}
+
 /// What the app shows about one MCP.
 public struct MCPStatus: Identifiable, Hashable, Sendable {
-    public let definition: MCPDefinition
+    public internal(set) var definition: MCPDefinition
     public let state: MCPState
     /// The last error, until the MCP connects again.
     public let problem: String?
     /// True while the browser is open for a sign-in.
     public let isSigningIn: Bool
     public let tools: [ToolSummary]
-    /// Tool calls since the app started.
-    public let callCount: Int
+    /// Tool calls since the app started, the ones answered from the cache included.
+    public internal(set) var callCount: Int
+    /// The calls answered without asking the MCP.
+    public internal(set) var cacheHitCount = 0
+    public internal(set) var cachedAnswers: [CachedAnswer] = []
     /// The last lines a local MCP wrote to stderr.
     public let errorOutput: [String]
 

@@ -22,6 +22,7 @@ public final class Hub {
     private var upstreams: [String: Upstream] = [:]
     private var sessions: [UUID: AgentSession] = [:]
     private var listener: UnixSocketListener?
+    private lazy var cache = ResponseCache { [weak self] in self?.publish() }
 
     /// The state of the hub, now and after every change. For one reader.
     public nonisolated let updates: AsyncStream<HubStatus>
@@ -46,10 +47,17 @@ public final class Hub {
             state: state,
             credentials: environment.vault.storage,
             mcps: definitions.values.sorted { $0.id < $1.id }.map { definition in
-                upstreams[definition.id]?.status
+                var status =
+                    upstreams[definition.id]?.status
                     ?? MCPStatus(
                         definition: definition, state: .off, problem: nil, isSigningIn: false,
                         tools: [], callCount: 0, errorOutput: [])
+                // The time limits of the cache change without a new connection.
+                status.definition = definition
+                status.cacheHitCount = cache.hitCount(of: definition.id)
+                status.callCount += status.cacheHitCount
+                status.cachedAnswers = cache.answers(of: definition.id)
+                return status
             },
             agents: sessions.values.map(\.connection).sorted { $0.connectedAt < $1.connectedAt })
     }
@@ -88,6 +96,7 @@ public final class Hub {
             for session in sessions { group.addTask { await session.stop() } }
             for upstream in upstreams { group.addTask { await upstream.stop() } }
         }
+        definitions.keys.forEach(cache.forget)
         publish()
     }
 
@@ -157,6 +166,8 @@ public final class Hub {
 
     /// Connects, and opens the browser if the server asks for a sign-in.
     public func signIn(_ id: String) async {
+        // The user may sign in to another account.
+        cache.clear(id)
         // One at a time: they share the address the browser returns to.
         for upstream in upstreams.values where upstream.isSigningIn {
             await upstream.stop()
@@ -164,6 +175,21 @@ public final class Hub {
         }
         upstreams[id]?.start(signingIn: true)
     }
+
+    /// Sets for how long the answers of a tool are kept. Nil turns the cache off for the tool.
+    public func setCacheLimit(_ limit: Duration?, for tool: String, of id: String) throws {
+        try requireRunning()
+        guard var definition = definitions[id], definition.cacheLimits[tool] != limit else { return }
+        definition.cacheLimits[tool] = limit
+        try definition.validate()
+        try save { $0[id] = definition }
+        // What is there was kept for the time set before.
+        cache.clear(id, tool: tool)
+        publish()
+    }
+
+    /// Forgets the answers kept for an MCP.
+    public func clearCache(of id: String) { cache.clear(id) }
 
     private func requireRunning() throws {
         // Without the config in memory, saving would replace the file with an empty one.
@@ -190,6 +216,7 @@ public final class Hub {
     /// Closes the connection of an MCP, and opens one if it is on.
     private func replaceConnection(of id: String) async {
         await upstreams.removeValue(forKey: id)?.stop()
+        cache.forget(id)
         // The definition as it is now: it can have changed while the connection was closing.
         if state == .running, upstreams[id] == nil, let definition = definitions[id], definition.isEnabled {
             connect(definition)
@@ -245,7 +272,16 @@ public final class Hub {
             throw MCPError.invalidParams("Unknown tool “\(name)”. No MCP in RouteHub matches its prefix.")
         }
         await settle { $0 === upstream }
-        return try await upstream.call(tool, arguments: arguments)
+        guard let limit = definitions[id]?.cacheLimits[tool] else {
+            // It may have changed what the kept answers say, also when it failed. An agent has to
+            // see its own changes.
+            defer { if !upstream.isReadOnly(tool) { cache.clear(id) } }
+            return try await upstream.call(tool, arguments: arguments)
+        }
+        let key = ResponseCache.Key(mcp: id, tool: tool, arguments: arguments)
+        return try await cache.answer(to: key, keptFor: limit) {
+            try await upstream.call(tool, arguments: arguments)
+        }
     }
 
     private func toolsDidChange() {

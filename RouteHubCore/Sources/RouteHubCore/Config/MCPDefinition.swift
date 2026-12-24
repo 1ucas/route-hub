@@ -16,11 +16,17 @@ public struct MCPDefinition: Hashable, Identifiable, Sendable {
     public let id: String
     public var isEnabled: Bool
     public var connection: Connection
+    /// For how long the answers of a tool are kept, by the name the MCP gave it. The others are
+    /// not cached.
+    public var cacheLimits: [String: Duration]
 
-    public init(id: String, isEnabled: Bool = true, connection: Connection) {
+    public init(
+        id: String, isEnabled: Bool = true, connection: Connection, cacheLimits: [String: Duration] = [:]
+    ) {
         self.id = id
         self.isEnabled = isEnabled
         self.connection = connection
+        self.cacheLimits = cacheLimits
     }
 
     /// The names of the values this definition needs from the vault.
@@ -35,6 +41,9 @@ public struct MCPDefinition: Hashable, Identifiable, Sendable {
     /// Checks everything the hub relies on, also for a config edited by hand.
     public func validate() throws {
         try Self.validate(id: id)
+        for (tool, limit) in cacheLimits where limit < .seconds(1) || limit > Self.maximumCacheLimit {
+            throw DefinitionError.invalidCacheLimit(tool)
+        }
         switch connection {
         case .oauth(let url, _):
             try Self.validate(url: url)
@@ -56,6 +65,9 @@ public struct MCPDefinition: Hashable, Identifiable, Sendable {
             if let name = Self.firstDuplicate(in: names) { throw DefinitionError.duplicateName(name) }
         }
     }
+
+    /// Longer than this, an answer says little about now.
+    public static let maximumCacheLimit = Duration.seconds(24 * 60 * 60)
 
     /// The id prefixes every tool name, and agents limit the length of the whole name.
     public static let maximumIDLength = 32
@@ -105,6 +117,7 @@ public enum DefinitionError: LocalizedError, Equatable {
     case invalidEnvironmentName(String)
     case duplicateName(String)
     case missingCommand
+    case invalidCacheLimit(String)
 
     public var errorDescription: String? {
         switch self {
@@ -117,6 +130,8 @@ public enum DefinitionError: LocalizedError, Equatable {
         case .invalidEnvironmentName(let name): "“\(name)” is not a valid environment variable name."
         case .duplicateName(let name): "“\(name)” appears more than once."
         case .missingCommand: "Enter the command that starts this MCP."
+        case .invalidCacheLimit(let tool):
+            "The answers of “\(tool)” can be cached for 1 second to 1 day."
         }
     }
 }

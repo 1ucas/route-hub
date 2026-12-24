@@ -69,7 +69,8 @@ struct MCPDraft: Equatable {
             }
         let definition = MCPDefinition(
             id: trim(id), isEnabled: editing?.isEnabled ?? true,
-            connection: try connection(names: values.map { trim($0.name) }))
+            connection: try connection(names: values.map { trim($0.name) }),
+            cacheLimits: editing?.cacheLimits ?? [:])
         try definition.validate()
         if let missing = values.first(where: { $0.value.isEmpty && !$0.isStored }) {
             throw Problem(message: "Enter a value for “\(missing.name)”.")

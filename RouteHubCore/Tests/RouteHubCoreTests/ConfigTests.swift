@@ -80,7 +80,8 @@ struct ConfigTests {
             MCPDefinition(id: "c", connection: .headers(url: url, names: ["X-Key"])),
             MCPDefinition(
                 id: "d",
-                connection: .command(executable: "npx", arguments: ["-y", "x"], environmentNames: ["TOKEN"])),
+                connection: .command(executable: "npx", arguments: ["-y", "x"], environmentNames: ["TOKEN"]),
+                cacheLimits: ["read": .seconds(300), "list": .seconds(1)]),
         ]
         let byID = Dictionary(uniqueKeysWithValues: definitions.map { ($0.id, $0) })
         try store.save(byID)
@@ -102,6 +103,8 @@ struct ConfigTests {
             #"{"version": 1, "mcps": {"a": {"enabled": true}}}"#,
             #"{"version": 1, "mcps": {"BAD_ID": {"enabled": true, "connection": {"type": "command", "command": "x"}}}}"#,
             #"{"version": 1, "mcps": {"a": {"enabled": true, "connection": {"type": "oauth", "url": "http://x.com"}}}}"#,
+            #"{"version": 1, "mcps": {"a": {"enabled": true, "connection": {"type": "command", "command": "x"}, "cacheSeconds": {"t": 0}}}}"#,
+            #"{"version": 1, "mcps": {"a": {"enabled": true, "connection": {"type": "command", "command": "x"}, "cacheSeconds": {"t": 86401}}}}"#,
         ])
     func invalid(text: String) async throws {
         let home = try TemporaryHome()

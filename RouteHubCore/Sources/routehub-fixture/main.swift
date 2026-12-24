@@ -1,6 +1,6 @@
 // A stdio MCP for the tests. Its behavior comes from the arguments:
 //
-//   (none)              tools: echo, environment, slow, pid, add_tool, quit
+//   (none)              tools: echo, environment, slow, pid, add_tool, quit, calls
 //   --paged             lists one tool per page
 //   --changes-early     adds a tool while the first tools/list is being answered
 //   --hang              reads requests and never answers
@@ -44,6 +44,7 @@ await server.setHandler(for: ListTools.self) { parameters, _ in
 }
 await server.setHandler(for: CallTool.self) { parameters, _ in
     let argument = parameters.arguments?["value"]?.stringValue ?? ""
+    let callCount = await catalog.countCall()
     switch parameters.name {
     case "echo":
         return .init(content: [.text(argument)])
@@ -60,6 +61,9 @@ await server.setHandler(for: CallTool.self) { parameters, _ in
         return .init(content: [.text("added")])
     case "quit":
         exit(3)
+    case "calls":
+        // How many calls got here, this one included. As an error, if asked to.
+        return .init(content: [.text(String(callCount))], isError: argument == "fail")
     default:
         throw MCPError.invalidParams("Unknown tool \(parameters.name)")
     }
@@ -69,12 +73,19 @@ try await server.start(transport: StdioTransport())
 try await server.waitUntilFinished()
 
 actor Catalog {
-    private(set) var tools = ["echo", "environment", "slow", "pid", "add_tool", "quit"].map(tool)
+    private(set) var tools = ["echo", "environment", "slow", "pid", "add_tool", "quit", "calls"].map(tool)
+    private var callCount = 0
 
     func add(_ name: String) { tools.append(Self.tool(name)) }
 
+    func countCall() -> Int {
+        callCount += 1
+        return callCount
+    }
+
     private static let hints: [String: Tool.Annotations] = [
-        "echo": .init(readOnlyHint: true), "quit": .init(destructiveHint: true),
+        "echo": .init(readOnlyHint: true), "calls": .init(readOnlyHint: true),
+        "quit": .init(destructiveHint: true),
     ]
 
     static func tool(_ name: String) -> Tool {

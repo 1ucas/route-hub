@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import MCP
 import Synchronization
@@ -107,8 +108,14 @@ final class Agent: Sendable {
     private let fromConnector = Pipe()
 
     init(name: String, paths: HubPaths, launchApp: @escaping @Sendable () throws -> Void) async throws {
+        // As the connector's own process does.
+        signal(SIGPIPE, SIG_IGN)
         let connector = Connector(socket: paths.socket, timeout: .seconds(5), launchApp: launchApp)
         let (input, output) = (toConnector, fromConnector)
+        // Never released: the client and the connector can still use the descriptors for a moment
+        // after the test, and by then the numbers could belong to a socket of another test.
+        _ = Unmanaged.passRetained(input)
+        _ = Unmanaged.passRetained(output)
         Thread.detachNewThread {
             try? connector.run(
                 input: input.fileHandleForReading.fileDescriptor,

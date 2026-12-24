@@ -8,6 +8,8 @@ struct ConfigStore: Sendable {
         struct Entry: Codable {
             var enabled: Bool
             var connection: MCPDefinition.Connection
+            /// Left out when no tool is cached.
+            var cacheSeconds: [String: Int64]?
         }
         var version = 1
         var mcps: [String: Entry]
@@ -28,7 +30,8 @@ struct ConfigStore: Sendable {
             var definitions: [String: MCPDefinition] = [:]
             for (id, entry) in file.mcps {
                 let definition = MCPDefinition(
-                    id: id, isEnabled: entry.enabled, connection: entry.connection)
+                    id: id, isEnabled: entry.enabled, connection: entry.connection,
+                    cacheLimits: (entry.cacheSeconds ?? [:]).mapValues { .seconds($0) })
                 try definition.validate()
                 definitions[id] = definition
             }
@@ -42,7 +45,12 @@ struct ConfigStore: Sendable {
 
     func save(_ definitions: [String: MCPDefinition]) throws {
         let file = File(
-            mcps: definitions.mapValues { File.Entry(enabled: $0.isEnabled, connection: $0.connection) })
+            mcps: definitions.mapValues {
+                File.Entry(
+                    enabled: $0.isEnabled, connection: $0.connection,
+                    cacheSeconds: $0.cacheLimits.isEmpty
+                        ? nil : $0.cacheLimits.mapValues(\.components.seconds))
+            })
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try AtomicFile.write(encoder.encode(file), to: url, permissions: 0o600)
