@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/banner.svg" width="100%" alt="RouteHub. Sign in to your MCPs once. Use them in every coding agent.">
+  <img src=".github/banner.svg" width="100%" alt="RouteHub. Your MCPs just became amazing. Sign in once. Use them in every coding agent.">
 </p>
 
 <p align="center">
