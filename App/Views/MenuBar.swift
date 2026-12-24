@@ -3,10 +3,18 @@ import SwiftUI
 
 struct MenuBarLabel: View {
     let model: AppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Image(systemName: hasProblem ? "exclamationmark.triangle" : "point.3.connected.trianglepath.dotted")
             .accessibilityLabel(hasProblem ? "RouteHub, needs attention" : "RouteHub")
+            // Here because the menu bar icon is there from the start, also without a window.
+            .onAppear {
+                model.openWindow = {
+                    openWindow(id: MainView.windowID)
+                    NSApp.activate()
+                }
+            }
     }
 
     private var hasProblem: Bool {
@@ -17,7 +25,6 @@ struct MenuBarLabel: View {
 
 struct MenuBarContent: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Text(summary)
@@ -29,14 +36,14 @@ struct MenuBarContent: View {
                     } else {
                         Button("Show “\(mcp.id)”: \(mcp.shortStatus.text)") {
                             model.show(mcp)
-                            openMainWindow()
+                            model.openWindow()
                         }
                     }
                 }
             }
         }
         Divider()
-        Button("Open RouteHub") { openMainWindow() }
+        Button("Open RouteHub") { model.openWindow() }
         Button("Quit RouteHub") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
@@ -53,10 +60,5 @@ struct MenuBarContent: View {
         case .failed: return "The hub is not running"
         case .stopped, nil: return "Starting…"
         }
-    }
-
-    private func openMainWindow() {
-        openWindow(id: MainView.windowID)
-        NSApp.activate()
     }
 }

@@ -26,6 +26,11 @@ final class AppModel {
     private(set) var agents: [AgentStatus] = []
     private(set) var opensAtLogin = SMAppService.mainApp.status == .enabled
 
+    /// Called after each new status.
+    @ObservationIgnored var onStatusChange: () -> Void = {}
+    /// Opens the window. Set by a view, because only a view can open one.
+    @ObservationIgnored var openWindow: () -> Void = {}
+
     let paths = HubPaths.current()
     private var hub: Hub?
     private let configurator: AgentConfigurator
@@ -54,7 +59,10 @@ final class AppModel {
         }
         self.hub = hub
         Task {
-            for await status in hub.updates { self.status = status }
+            for await status in hub.updates {
+                self.status = status
+                onStatusChange()
+            }
         }
         refreshAgents()
         await hub.start()

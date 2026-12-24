@@ -64,14 +64,3 @@ Turn a tool on or off for one agent. Today a switch is for all of them.
 
 To decide: how to tell agents apart. The name an agent gives itself is enough for convenience, not
 for protection.
-
-## Sign-in notifications
-
-Tell the user when an MCP needs a sign-in. Today only the app, its menu bar icon and the error that
-the agent gets say so.
-
-- A macOS notification with a Connect button. The browser still opens only after a click.
-- One per MCP, until it connects again.
-
-To decide: when to ask for the permission macOS requires, and whether an MCP that is down also gets
-a notification.
