@@ -5,6 +5,8 @@ Set up an MCP and sign in to it here. Claude Code, Codex and OpenCode then use t
 
 Free, with no paid plan, no account and no telemetry.
 
+![The Control Center: Claude Code and Codex on the left, the hub in the middle, and four MCPs on the right](screenshots/control-center.png)
+
 ## Requirements
 
 - macOS 15 or later, with room for a window of 1280 by 720
@@ -55,6 +57,10 @@ Keep the path short. macOS limits the path of a socket to 103 bytes.
 - **Control Center** shows the agents, the hub and the MCPs, and has the switch of each agent. You
   see the change to the agent's config before it is made. Open sessions of the agent need a restart.
 - **MCPs** is where you add an MCP, sign in to it, edit it, and see its tools.
+
+![The change to the config of Codex, shown before it is applied](screenshots/turn-on-agent.png)
+
+![The MCPs page, with the tools of one MCP](screenshots/mcps.png)
 
 ### Other agents
 
