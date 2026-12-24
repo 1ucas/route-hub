@@ -21,8 +21,6 @@ RouteHub is a native macOS app that connects to your MCPs once and shares them w
 agent on your Mac. No more signing in to the same MCP in each agent, and no more editing their
 configs by hand.
 
-![The Control Center: Claude Code and Codex on the left, the hub in the middle, and four MCPs on the right](screenshots/control-center.png)
-
 ## Why
 
 | | Without RouteHub | With RouteHub |
@@ -33,6 +31,12 @@ configs by hand.
 | **Keep secrets** | Often in text files | In the Keychain, with a [signed build](#signing) |
 
 No paid plan, no account, no telemetry. It connects only to your MCPs and their sign-in servers.
+
+## The app
+
+Your agents on the left, your MCPs on the right, and one hub in between.
+
+![The Control Center: Claude Code and Codex on the left, the hub in the middle, and four MCPs on the right](screenshots/control-center.png)
 
 ## Requirements
 
