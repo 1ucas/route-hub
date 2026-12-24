@@ -144,9 +144,11 @@ often runs with no window, so a macOS notification names the MCP.
   off or is removed. After a restart of the app, an MCP that still needs a sign-in can get another.
 - **None is shown** while the window is in front, for a sign-in that you cancelled or that failed, or
   for an MCP that is down. The app keeps trying to reach that one by itself.
-- **macOS asks for your permission** after you sign in to an MCP. To change your answer, open System
-  Settings and go to Notifications. Without it, the window and the menu bar still show which MCP needs
-  a sign-in.
+- **macOS asks for your permission** after you sign in to an MCP. **Settings** in RouteHub shows
+  whether notifications are allowed. If they are not, it has a button to allow them, or to open System
+  Settings when macOS blocks them.
+- **Without the permission**, the window and the menu bar still show which MCP needs a sign-in. When
+  you allow notifications, you get the ones you missed for MCPs that still need it.
 - **It stays on your Mac.** No server is involved.
 
 ### Other agents
