@@ -92,13 +92,31 @@ Keep the path short. macOS limits the path of a socket to 103 bytes.
 
 - **Control Center** shows the agents, the hub and the MCPs, and has the switch of each agent. You
   see the change to the agent's config before it is made. Open sessions of the agent need a restart.
-- **MCPs** is where you add an MCP, sign in to it, edit it, and see its tools.
-- **Cache**, next to each tool, answers a repeated call from memory for the time you choose, from a
-  minute to a day. It is off until you turn it on.
+- **MCPs** is where you add an MCP, sign in to it, edit it, see its tools, and choose which ones to
+  [cache](#cache).
 
 ![The change to the config of Codex, shown before it is applied](screenshots/turn-on-agent.png)
 
 ![The MCPs page, with the tools of one MCP, four of them cached, and the answers in the cache](screenshots/mcps.png)
+
+### Cache
+
+Agents often ask for the same thing again. With the cache on for a tool, a repeated call gets the
+answer RouteHub already has, without asking the MCP. A call is repeated when the tool and its
+arguments are the same, whichever agent makes it.
+
+On the MCPs page, open the **Cache** menu of a tool and choose 1 minute, 5 minutes, 1 hour or 1 day.
+It is off until you do. The page then shows the answers in the cache, and **Clear** forgets them.
+
+- **Choose tools that only read.** When a cached tool changes something, a repeated call does not run
+  again. The menu warns you about tools that the MCP does not mark read-only.
+- **Agents see their own changes.** A call to a tool that is neither cached nor marked read-only
+  clears the answers of its MCP. Changes made elsewhere, such as in the browser, show when the time
+  ends or after **Clear**.
+- **An MCP that is down** still has its answers in the cache, until their time ends.
+- **Errors are never cached.** Identical calls at the same time become one request.
+- **Answers are in memory only**, up to 64 MB or 500 answers for all MCPs together. The ones not used
+  for longest go first, and an answer over 8 MB is not kept. All are gone when the app quits.
 
 ### Other agents
 
@@ -135,10 +153,8 @@ agent ──stdio──▶ routehub-connector ──Unix socket──▶ RouteHu
   after longer pauses, up to a minute.
 - **A tool call that fails is never repeated**, because it may have had an effect. The agent gets
   an error that says what to do.
-- **A cached tool** gives every agent the same answer to the same arguments until its time ends, and
-  identical calls at the same time become one request. Errors are not cached. A call to a tool of the
-  same MCP that is neither cached nor marked read-only clears its answers, so agents see their own
-  changes. Changes made elsewhere show when the time ends, or when you click Clear.
+- **A repeated call to a cached tool** stops at the app, which answers it from memory. See
+  [Cache](#cache).
 - **The browser opens only when you click Connect.** In the background the app renews tokens, and
   marks an MCP that needs a sign-in.
 
@@ -170,7 +186,7 @@ lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSO
 | `~/.codex/config.toml` | One entry, `[mcp_servers.routehub]`, when Codex is on |
 | `~/.config/opencode/opencode.json` or `.jsonc` | One entry, `mcp.servers.routehub`, when OpenCode is on |
 
-Cached answers are in memory only, up to 64 MB, and are gone when the app quits.
+Cached answers are in memory only, and are gone when the app quits.
 
 Only your user can read the data folder. A backup is a full copy of the agent's config, so it
 holds whatever secrets that file had.

@@ -173,6 +173,28 @@ struct CacheTests {
         await test.hub.stop()
     }
 
+    @Test("An MCP that is down still has its answers in the cache")
+    func down() async throws {
+        let server = try await RemoteMCP(.open, port: reservePort())
+        let test = try await TestHub()
+        try await test.hub.add(
+            MCPDefinition(
+                id: "remote", connection: .oauth(url: server.url, clientID: nil),
+                cacheLimits: ["search": Self.minute]))
+        try await test.wait(for: "remote", toBe: .connected)
+        let agent = try await test.connectAgent()
+        #expect(try await agent.call("remote__search", "a").text == "found")
+
+        server.stop()
+        await test.hub.reconnect("remote")
+        try await waitUntilTrue("the MCP is down") { try await test.status(of: "remote").problem != nil }
+        let kept = try await agent.call("remote__search", "a")
+        #expect(kept.text == "found")
+        #expect(!kept.isError)
+        #expect(try await agent.call("remote__search", "b").isError)
+        await test.hub.stop()
+    }
+
     @Test("The choice survives a restart, and the answers do not reach the disk")
     func restart() async throws {
         let home = try TemporaryHome()

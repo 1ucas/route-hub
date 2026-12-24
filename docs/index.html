@@ -301,8 +301,8 @@
         <figcaption>Turning on an agent adds one entry to its config. You see the change before it's made, and a backup is kept.</figcaption>
       </figure>
       <figure class="view view-mcps">
-        <img src="images/mcps.webp" width="2000" height="1250" loading="lazy" alt="The MCPs page, with the 16 tools of the Linear MCP and labels on the ones that only read.">
-        <figcaption>Add an MCP with a sign-in, an API key or a local command. Then browse its tools and see which ones only read.</figcaption>
+        <img src="images/mcps.webp" width="2000" height="1250" loading="lazy" alt="The MCPs page, with the 16 tools of the Linear MCP, a Cache menu on each one, and four cached answers with the time each has left.">
+        <figcaption>Add an MCP with a sign-in, an API key or a local command. Then browse its tools, see which ones only read, and choose which ones to cache.</figcaption>
       </figure>
     </section>
 
@@ -315,6 +315,10 @@
         <div>
           <dt>Secrets stay in the Keychain</dt>
           <dd>That covers sign-in tokens, API keys and environment values. It needs a build signed with your Apple team. Without one, RouteHub keeps them in memory until it quits.</dd>
+        </div>
+        <div>
+          <dt>Cached answers stay in memory</dt>
+          <dd>Turn on the cache for a tool, and a repeated call from any agent gets its answer from RouteHub, without asking the MCP again. You choose how long, from a minute to a day. It's off by default, and quitting the app clears it.</dd>
         </div>
         <div>
           <dt>Agents connect through a local socket</dt>
