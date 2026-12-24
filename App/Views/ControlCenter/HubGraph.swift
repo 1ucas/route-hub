@@ -1,4 +1,4 @@
-import MCPHubCore
+import RouteHubCore
 import SwiftUI
 
 /// The agents, the hub and the MCPs, with a line for each connection.
@@ -96,7 +96,7 @@ struct GraphLayout {
     }
 }
 
-/// An agent in the graph: one that MCPHub can set up, or another one that is connected now.
+/// An agent in the graph: one that RouteHub can set up, or another one that is connected now.
 struct GraphAgent: Identifiable {
     let id: String
     let name: String
@@ -109,7 +109,7 @@ struct GraphAgent: Identifiable {
     var isConnected: Bool { sessions > 0 }
     var isOn: Bool { state == .on || state == .outdated }
 
-    /// Whether MCPHub can turn it on and off.
+    /// Whether RouteHub can turn it on and off.
     var canChange: Bool {
         switch state {
         case .on, .off, .outdated: true
@@ -261,7 +261,7 @@ private struct AgentNode: View {
         .overlay(alignment: .trailing) {
             if agent.canChange {
                 Toggle(
-                    "Use MCPHub in \(agent.name)",
+                    "Use RouteHub in \(agent.name)",
                     // Moves when the config has changed, not when it is clicked.
                     isOn: Binding { agent.isOn } set: { onReview($0, false) }
                 )
@@ -278,7 +278,7 @@ private struct AgentNode: View {
         switch agent.state {
         case .on: "See what turning it off changes"
         case .off: "See what turning it on changes"
-        case .outdated: "Its config does not start this copy of MCPHub"
+        case .outdated: "Its config does not start this copy of RouteHub"
         case .notInstalled, .unreadable: agent.config ?? ""
         case nil: "Set up by hand"
         }

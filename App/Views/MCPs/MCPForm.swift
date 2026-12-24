@@ -1,4 +1,4 @@
-import MCPHubCore
+import RouteHubCore
 import SwiftUI
 
 /// The form that adds or edits an MCP.

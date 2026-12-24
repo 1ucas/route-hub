@@ -80,5 +80,5 @@ SOFTWARE.
 ## Names and logos
 
 The names and logos of Claude Code, Codex, OpenCode and the Model Context Protocol belong to their
-owners. MCPHub shows them only to say which product it works with. It is not made or endorsed by
+owners. RouteHub shows them only to say which product it works with. It is not made or endorsed by
 any of them.

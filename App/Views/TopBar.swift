@@ -1,4 +1,4 @@
-import MCPHubCore
+import RouteHubCore
 import SwiftUI
 
 /// The name of the app, its pages, and how things are.
@@ -40,7 +40,7 @@ private struct TopBarTitle: View {
                 .shadow(color: .brandGlow.opacity(0.35), radius: 6, y: 3)
                 .overlay { Icon(.Icons.mcp, size: 16).foregroundStyle(.inkOnBrand) }
                 .accessibilityHidden(true)
-            Text("MCPHub")
+            Text("RouteHub")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.ink0)
         }

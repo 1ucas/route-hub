@@ -1,4 +1,4 @@
-import MCPHubCore
+import RouteHubCore
 import SwiftUI
 
 struct MenuBarLabel: View {
@@ -6,7 +6,7 @@ struct MenuBarLabel: View {
 
     var body: some View {
         Image(systemName: hasProblem ? "exclamationmark.triangle" : "point.3.connected.trianglepath.dotted")
-            .accessibilityLabel(hasProblem ? "MCPHub, needs attention" : "MCPHub")
+            .accessibilityLabel(hasProblem ? "RouteHub, needs attention" : "RouteHub")
     }
 
     private var hasProblem: Bool {
@@ -36,8 +36,8 @@ struct MenuBarContent: View {
             }
         }
         Divider()
-        Button("Open MCPHub") { openMainWindow() }
-        Button("Quit MCPHub") { NSApp.terminate(nil) }
+        Button("Open RouteHub") { openMainWindow() }
+        Button("Quit RouteHub") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
 

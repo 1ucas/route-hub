@@ -1,4 +1,4 @@
-import MCPHubCore
+import RouteHubCore
 import SwiftUI
 
 /// A change to the config of an agent, to look at before it is made.
@@ -43,9 +43,9 @@ struct ConfigReviewDialog: View {
     private var title: String {
         let action =
             switch (review.isOn, review.agent.state) {
-            case (true, .outdated): "Update MCPHub"
-            case (true, _): "Turn on MCPHub"
-            case (false, _): "Turn off MCPHub"
+            case (true, .outdated): "Update RouteHub"
+            case (true, _): "Turn on RouteHub"
+            case (false, _): "Turn off RouteHub"
             }
         return "\(review.isPreview ? "Preview: " : "")\(action) in \(review.agent.name)"
     }

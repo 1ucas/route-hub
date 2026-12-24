@@ -1,6 +1,6 @@
 import AppKit
-import MCPHubCore
-import MCPHubIPC
+import RouteHubCore
+import RouteHubIPC
 
 enum LaunchReason {
     /// Whether the connector opened the app, for an agent.
@@ -55,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !agents.isEmpty else { return true }
         let alert = NSAlert()
         alert.messageText =
-            agents.count == 1 ? "An agent is using MCPHub" : "\(agents.count) agents are using MCPHub"
+            agents.count == 1 ? "An agent is using RouteHub" : "\(agents.count) agents are using RouteHub"
         let names = Set(agents.map(\.displayName)).sorted().formatted(.list(type: .and))
         alert.informativeText = "If you quit, \(names) will lose access to your MCPs."
         alert.addButton(withTitle: "Quit").hasDestructiveAction = true

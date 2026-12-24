@@ -1,4 +1,4 @@
-import MCPHubCore
+import RouteHubCore
 import SwiftUI
 
 struct SettingsView: View {
@@ -60,7 +60,7 @@ struct SettingsView: View {
                                 .foregroundStyle(.ink0)
                                 .textSelection(.enabled)
                         }
-                        Text("MCPHub is free. It has no accounts and no telemetry, and connects only to your MCPs and their sign-in servers.")
+                        Text("RouteHub is free. It has no accounts and no telemetry, and connects only to your MCPs and their sign-in servers.")
                             .noteStyle()
                     }
                 }

@@ -2,7 +2,7 @@
 
 import Darwin
 import Foundation
-import MCPHubIPC
+import RouteHubIPC
 
 // A closed pipe is an error to handle, not a reason to die silently.
 signal(SIGPIPE, SIG_IGN)
@@ -14,6 +14,6 @@ let connector = Connector(socket: paths.socket) {
 do {
     try connector.run()
 } catch {
-    FileHandle.standardError.write(Data("mcphub-connector: \(error.localizedDescription)\n".utf8))
+    FileHandle.standardError.write(Data("routehub-connector: \(error.localizedDescription)\n".utf8))
     exit(1)
 }

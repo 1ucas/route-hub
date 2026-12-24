@@ -1,0 +1,277 @@
+import Foundation
+import MCP
+import RouteHubIPC
+
+/// The core of the app: one connection to each MCP, shared by every agent.
+@HubActor
+public final class Hub {
+    /// Where the browser returns after a sign-in. Shown to the user, who registers it when a
+    /// server needs a client ID.
+    public nonisolated static let redirectURI = URL(string: "http://127.0.0.1:47823/callback")!
+
+    nonisolated static let implementation = Implementation(
+        name: "RouteHub",
+        version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0")
+
+    private let paths: HubPaths
+    private let environment: HubEnvironment
+    private let store: ConfigStore
+
+    private var state = HubStatus.State.stopped
+    private var definitions: [String: MCPDefinition] = [:]
+    private var upstreams: [String: Upstream] = [:]
+    private var sessions: [UUID: AgentSession] = [:]
+    private var listener: UnixSocketListener?
+
+    /// The state of the hub, now and after every change. For one reader.
+    public nonisolated let updates: AsyncStream<HubStatus>
+    private let continuation: AsyncStream<HubStatus>.Continuation
+    private var isPublishing = false
+
+    public convenience nonisolated init(
+        paths: HubPaths, vault: CredentialVault, openBrowser: @escaping @Sendable (URL) async -> Bool
+    ) {
+        self.init(paths: paths, environment: HubEnvironment(vault: vault, openBrowser: openBrowser))
+    }
+
+    nonisolated init(paths: HubPaths, environment: HubEnvironment) {
+        self.paths = paths
+        self.environment = environment
+        store = ConfigStore(url: paths.config)
+        (updates, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+    }
+
+    public var status: HubStatus {
+        HubStatus(
+            state: state,
+            credentials: environment.vault.storage,
+            mcps: definitions.values.sorted { $0.id < $1.id }.map { definition in
+                upstreams[definition.id]?.status
+                    ?? MCPStatus(
+                        definition: definition, state: .off, problem: nil, isSigningIn: false,
+                        tools: [], callCount: 0, errorOutput: [])
+            },
+            agents: sessions.values.map(\.connection).sorted { $0.connectedAt < $1.connectedAt })
+    }
+
+    // MARK: - Lifecycle
+
+    /// Loads the config, connects the MCPs and starts to accept agents. A failure is in the
+    /// status, not thrown: the app stays open to show it.
+    public func start() {
+        guard state != .running else { return }
+        do {
+            try paths.createDataDirectory()
+            definitions = try store.load()
+            // Fails when another copy of the app is running, before anything is connected.
+            listener = try UnixSocketListener(socket: paths.socket, lock: paths.lock) {
+                [weak self] descriptor in
+                Task { await self?.accept(descriptor) }
+            }
+            state = .running
+            for definition in definitions.values where definition.isEnabled { connect(definition) }
+        } catch {
+            state = .failed(error.localizedDescription)
+        }
+        publish()
+    }
+
+    /// Disconnects the agents and ends every local MCP.
+    public func stop() async {
+        listener?.stop()
+        listener = nil
+        state = .stopped
+        let sessions = sessions.values
+        let upstreams = upstreams.values
+        self.upstreams = [:]
+        await withTaskGroup { group in
+            for session in sessions { group.addTask { await session.stop() } }
+            for upstream in upstreams { group.addTask { await upstream.stop() } }
+        }
+        publish()
+    }
+
+    // MARK: - MCPs
+
+    /// Adds an MCP and connects to it.
+    ///
+    /// - Parameter secrets: The value of each of the definition's `secretNames`.
+    public func add(_ definition: MCPDefinition, secrets: [String: String] = [:]) async throws {
+        try requireRunning()
+        try definition.validate()
+        guard definitions[definition.id] == nil else {
+            throw DefinitionError.duplicateID(definition.id)
+        }
+        // Left by an MCP of the same name whose removal did not finish.
+        try await environment.vault.clearTokens(for: definition.id)
+        try await environment.vault.setSecrets(
+            secrets.filter { definition.secretNames.contains($0.key) }, for: definition.id)
+        try save { $0[definition.id] = definition }
+        if definition.isEnabled { connect(definition) }
+        publish()
+    }
+
+    /// Replaces the definition of an MCP and reconnects.
+    ///
+    /// - Parameter secrets: The values that changed. The others stay as they are.
+    public func update(_ definition: MCPDefinition, secrets: [String: String] = [:]) async throws {
+        try requireRunning()
+        try definition.validate()
+        guard let current = definitions[definition.id] else { return }
+        let merged = try await environment.vault.secrets(for: definition.id)
+            .merging(secrets) { _, new in new }
+            .filter { definition.secretNames.contains($0.key) }
+        try await environment.vault.setSecrets(merged, for: definition.id)
+        if current.connection != definition.connection {
+            // A token is for one server and one client.
+            try await environment.vault.clearTokens(for: definition.id)
+        }
+        try save { $0[definition.id] = definition }
+        await replaceConnection(of: definition.id)
+    }
+
+    /// Removes an MCP, with its tokens and other secrets.
+    public func remove(_ id: String) async throws {
+        try requireRunning()
+        try save { $0[id] = nil }
+        await replaceConnection(of: id)
+        try await environment.vault.clearTokens(for: id)
+        try await environment.vault.setSecrets([:], for: id)
+    }
+
+    public func setEnabled(_ isEnabled: Bool, for id: String) async throws {
+        try requireRunning()
+        guard var definition = definitions[id], definition.isEnabled != isEnabled else { return }
+        definition.isEnabled = isEnabled
+        try save { $0[id] = definition }
+        await replaceConnection(of: id)
+    }
+
+    /// The names of the header or environment values that are stored. Never the values.
+    public func storedSecretNames(of id: String) async -> Set<String> {
+        Set((try? await environment.vault.secrets(for: id).keys) ?? [:].keys)
+    }
+
+    /// Connects again now, without opening the browser. Also cancels a sign-in.
+    public func reconnect(_ id: String) { upstreams[id]?.start() }
+
+    /// Connects, and opens the browser if the server asks for a sign-in.
+    public func signIn(_ id: String) async {
+        // One at a time: they share the address the browser returns to.
+        for upstream in upstreams.values where upstream.isSigningIn {
+            await upstream.stop()
+            if upstream.definition.id != id { upstream.start() }
+        }
+        upstreams[id]?.start(signingIn: true)
+    }
+
+    private func requireRunning() throws {
+        // Without the config in memory, saving would replace the file with an empty one.
+        if case .failed(let reason) = state { throw HubError.notRunning(reason) }
+        guard state == .running else { throw HubError.notRunning("RouteHub is not running.") }
+    }
+
+    private func save(_ change: (inout [String: MCPDefinition]) -> Void) throws {
+        var changed = definitions
+        change(&changed)
+        try store.save(changed)
+        definitions = changed
+    }
+
+    private func connect(_ definition: MCPDefinition) {
+        let upstream = Upstream(
+            definition: definition, environment: environment,
+            onChange: { [weak self] in self?.publish() },
+            onToolsChange: { [weak self] in self?.toolsDidChange() })
+        upstreams[definition.id] = upstream
+        upstream.start()
+    }
+
+    /// Closes the connection of an MCP, and opens one if it is on.
+    private func replaceConnection(of id: String) async {
+        await upstreams.removeValue(forKey: id)?.stop()
+        // The definition as it is now: it can have changed while the connection was closing.
+        if state == .running, upstreams[id] == nil, let definition = definitions[id], definition.isEnabled {
+            connect(definition)
+        }
+        publish()
+        toolsDidChange()
+    }
+
+    // MARK: - Agents
+
+    private func accept(_ descriptor: Int32) async {
+        let session = await AgentSession(descriptor: descriptor, hub: self)
+        sessions[session.connection.id] = session
+        publish()
+        await session.run()
+        sessions[session.connection.id] = nil
+        publish()
+    }
+
+    func identify(_ session: UUID, as name: String) {
+        guard let session = sessions[session], session.connection.name != name else { return }
+        session.identify(as: name)
+        publish()
+    }
+
+    /// The tools of every MCP that is on, prefixed.
+    func listTools() async -> [Tool] {
+        await settle { _ in true }
+        return upstreams.values.sorted { $0.definition.id < $1.definition.id }.flatMap { upstream in
+            upstream.tools.map { tool in
+                var tool = tool
+                tool.name = ToolName.qualified(tool.name, in: upstream.definition.id)
+                // Tasks are not relayed, so do not offer them.
+                tool.execution = nil
+                return tool
+            }
+        }
+    }
+
+    /// Waits, for a limited time, for MCPs that have not tried to connect yet. The app may have
+    /// just been opened by the agent that asks.
+    private func settle(_ isAwaited: (Upstream) -> Bool) async {
+        let deadline = ContinuousClock.now + environment.timing.settle
+        while upstreams.values.contains(where: { !$0.hasSettled && isAwaited($0) }),
+            ContinuousClock.now < deadline, !Task.isCancelled
+        {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    func callTool(_ name: String, arguments: [String: Value]?) async throws -> CallTool.Result {
+        guard let (id, tool) = ToolName.split(name), let upstream = upstreams[id] else {
+            throw MCPError.invalidParams("Unknown tool “\(name)”. No MCP in RouteHub matches its prefix.")
+        }
+        await settle { $0 === upstream }
+        return try await upstream.call(tool, arguments: arguments)
+    }
+
+    private func toolsDidChange() {
+        for session in sessions.values { session.notifyToolsChanged() }
+    }
+
+    // MARK: - Status
+
+    /// Publishes the status soon. Joins changes that come together, such as lines of output.
+    private func publish() {
+        guard !isPublishing else { return }
+        isPublishing = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(30))
+            isPublishing = false
+            continuation.yield(status)
+        }
+    }
+}
+
+public enum HubError: LocalizedError {
+    case notRunning(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .notRunning(let reason): reason
+        }
+    }
+}

@@ -1,5 +1,5 @@
 import Foundation
-import MCPHubCore
+import RouteHubCore
 
 /// An MCP as the user types it, for the form that adds or edits one.
 struct MCPDraft: Equatable {

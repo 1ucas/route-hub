@@ -1,4 +1,4 @@
-# MCPHub
+# RouteHub
 
 A native macOS app that connects to your MCPs once and shares them with every coding agent.
 Set up an MCP and sign in to it here. Claude Code, Codex and OpenCode then use that same connection.
@@ -12,10 +12,10 @@ Free, with no paid plan, no account and no telemetry.
 
 ## Build
 
-Open `MCPHub.xcodeproj` and run the `MCPHub` scheme, or:
+Open `RouteHub.xcodeproj` and run the `RouteHub` scheme, or:
 
 ```bash
-xcodebuild -project MCPHub.xcodeproj -scheme MCPHub -configuration Release -derivedDataPath .build/app build
+xcodebuild -project RouteHub.xcodeproj -scheme RouteHub -configuration Release -derivedDataPath .build/app build
 ```
 
 The app is then in `.build/app/Build/Products/Release`. Move it to `/Applications` before you turn
@@ -33,7 +33,7 @@ account in Xcode, build from it, or add `-allowProvisioningUpdates` to the comma
 ### Tests
 
 ```bash
-swift test --package-path MCPHubCore
+swift test --package-path RouteHubCore
 ```
 
 The tests use temporary folders, memory in place of the Keychain, and servers on this Mac. They do
@@ -41,11 +41,11 @@ not read or change your agents' configs.
 
 ### Development runs
 
-`MCPHUB_HOME` replaces the home folder for the app and the connector. The app then has its own
+`ROUTEHUB_HOME` replaces the home folder for the app and the connector. The app then has its own
 data, edits only the configs under that folder, and does not use the Keychain:
 
 ```bash
-open -n --env MCPHUB_HOME=/tmp/mcphub .build/app/Build/Products/Release/MCPHub.app
+open -n --env ROUTEHUB_HOME=/tmp/routehub .build/app/Build/Products/Release/RouteHub.app
 ```
 
 Keep the path short. macOS limits the path of a socket to 103 bytes.
@@ -65,19 +65,19 @@ arguments. Many agents write it like this:
 ```json
 {
   "mcpServers": {
-    "mcphub": {
-      "command": "/Applications/MCPHub.app/Contents/MacOS/mcphub-connector"
+    "routehub": {
+      "command": "/Applications/RouteHub.app/Contents/MacOS/routehub-connector"
     }
   }
 }
 ```
 
-The agent then has the tools of every MCP in MCPHub.
+The agent then has the tools of every MCP in RouteHub.
 
 ## How it works
 
 ```
-agent ──stdio──▶ mcphub-connector ──Unix socket──▶ MCPHub.app ──▶ remote MCP (HTTP) or local MCP (stdio)
+agent ──stdio──▶ routehub-connector ──Unix socket──▶ RouteHub.app ──▶ remote MCP (HTTP) or local MCP (stdio)
 ```
 
 - **The app is the hub.** It keeps running in the menu bar when you close the window. It has no
@@ -97,8 +97,8 @@ agent ──stdio──▶ mcphub-connector ──Unix socket──▶ MCPHub.ap
 | Folder | Contents |
 | --- | --- |
 | `App/` | The SwiftUI app. `AppIcon.icon` is the app icon: open it in Icon Composer, which comes with Xcode |
-| `Connector/` | The entry point of `mcphub-connector`, which ships inside the app |
-| `MCPHubCore/` | Swift package: `MCPHubCore` has the hub, sign-in and agent configs, `MCPHubIPC` has the socket and connector |
+| `Connector/` | The entry point of `routehub-connector`, which ships inside the app |
+| `RouteHubCore/` | Swift package: `RouteHubCore` has the hub, sign-in and agent configs, `RouteHubIPC` has the socket and connector |
 | `Config/` | Build settings, entitlements and `Info.plist` |
 
 The only direct dependency is the official
@@ -107,20 +107,20 @@ The only direct dependency is the official
 ### Adding an agent
 
 Add an entry to `AgentDefinition.all` in
-`MCPHubCore/Sources/MCPHubCore/Agents/AgentDefinition.swift`: where its config is, the keys that
+`RouteHubCore/Sources/RouteHubCore/Agents/AgentDefinition.swift`: where its config is, the keys that
 lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSONC or TOML config.
 
 ## What it stores
 
 | Where | What |
 | --- | --- |
-| `~/.mcphub/config.json` | Your MCPs: URLs, commands, and the names of headers and variables. Never a secret value |
-| `~/.mcphub/backups/` | The last 10 versions of each agent config, from before each change |
-| `~/.mcphub/hub.sock`, `hub.lock` | The socket agents connect to, and the lock that keeps a second copy of the app out |
+| `~/.routehub/config.json` | Your MCPs: URLs, commands, and the names of headers and variables. Never a secret value |
+| `~/.routehub/backups/` | The last 10 versions of each agent config, from before each change |
+| `~/.routehub/hub.sock`, `hub.lock` | The socket agents connect to, and the lock that keeps a second copy of the app out |
 | Keychain | OAuth tokens, header values and environment values |
-| `~/.claude.json` | One entry, `mcpServers.mcphub`, when Claude Code is on |
-| `~/.codex/config.toml` | One entry, `[mcp_servers.mcphub]`, when Codex is on |
-| `~/.config/opencode/opencode.json` or `.jsonc` | One entry, `mcp.servers.mcphub`, when OpenCode is on |
+| `~/.claude.json` | One entry, `mcpServers.routehub`, when Claude Code is on |
+| `~/.codex/config.toml` | One entry, `[mcp_servers.routehub]`, when Codex is on |
+| `~/.config/opencode/opencode.json` or `.jsonc` | One entry, `mcp.servers.routehub`, when OpenCode is on |
 
 Only your user can read the data folder. A backup is a full copy of the agent's config, so it
 holds whatever secrets that file had.

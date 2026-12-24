@@ -1,4 +1,4 @@
-import MCPHubCore
+import RouteHubCore
 import SwiftUI
 
 /// The MCPs on the left, and the selected one, or a form, on the right.
@@ -33,7 +33,7 @@ struct MCPsView: View {
                 detail: warning + " They are kept in memory, never in a file.", tone: .warning)
         }
         if model.needsAgent {
-            Notice(title: "No agent uses MCPHub yet", detail: "Turn one on to use these tools in it.", tone: .info) {
+            Notice(title: "No agent uses RouteHub yet", detail: "Turn one on to use these tools in it.", tone: .info) {
                 Button("Choose an agent") { model.section = .controlCenter }.buttonStyle(.link(.accent))
             }
         }

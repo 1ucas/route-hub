@@ -1,7 +1,7 @@
 import AppKit
-import MCPHubCore
-import MCPHubIPC
 import Observation
+import RouteHubCore
+import RouteHubIPC
 import ServiceManagement
 
 /// What the views show, and the actions they start.
@@ -38,7 +38,7 @@ final class AppModel {
     init() {
         configurator = AgentConfigurator(
             home: paths.home, backups: paths.backups,
-            connector: Bundle.main.bundleURL.appending(path: "Contents/MacOS/mcphub-connector"))
+            connector: Bundle.main.bundleURL.appending(path: "Contents/MacOS/routehub-connector"))
     }
 
     // MARK: - Lifecycle
@@ -48,7 +48,7 @@ final class AppModel {
         let vault =
             paths.isOverridden
             ? .memory(reason: "This is a development run with a home folder of its own.")
-            : await CredentialVault.keychain(service: Bundle.main.bundleIdentifier ?? "MCPHub")
+            : await CredentialVault.keychain(service: Bundle.main.bundleIdentifier ?? "RouteHub")
         let hub = Hub(paths: paths, vault: vault) { url in
             await MainActor.run { NSWorkspace.shared.open(url) }
         }

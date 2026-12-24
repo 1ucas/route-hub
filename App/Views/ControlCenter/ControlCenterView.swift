@@ -1,4 +1,4 @@
-import MCPHubCore
+import RouteHubCore
 import SwiftUI
 
 /// The whole hub at a glance, with a switch for each agent.
@@ -56,7 +56,7 @@ struct ControlCenterView: View {
             }
             if !model.isInApplications {
                 Notice(
-                    title: "Move MCPHub to the Applications folder",
+                    title: "Move RouteHub to the Applications folder",
                     detail: "Agents store the path of the app. If it moves later, they lose the connection until you update them.",
                     tone: .warning)
             }
@@ -143,7 +143,7 @@ private struct Hero: View {
                 total: agents.count { $0.state != .notInstalled || $0.isConnected },
                 isGood: agentsOn > 0)
             StatTile(label: "Tool calls", value: model.status?.callCount ?? 0)
-                .help("Since MCPHub opened")
+                .help("Since RouteHub opened")
         }
         .fixedSize()
     }

@@ -1,4 +1,4 @@
-import MCPHubCore
+import RouteHubCore
 import SwiftUI
 
 /// Everything about one MCP: its state, what to do about it, and its tools.
