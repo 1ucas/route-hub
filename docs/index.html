@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RouteHub: sign in to your MCPs once, use them in every coding agent</title>
-  <meta name="description" content="A free, native macOS app that connects to your MCPs once and shares them with Claude Code, Codex, OpenCode and every other coding agent on your Mac.">
+  <meta name="description" content="A native macOS app that makes MCPs easy: set them up once for Claude Code, Codex, OpenCode and more, leave on only the tools you want, and cache repeated calls.">
   <meta name="author" content="Lucas Maciel">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#080813">
@@ -18,7 +18,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:url" content="https://1ucas.github.io/route-hub/">
   <meta property="og:title" content="Sign in to your MCPs once. Use them in every coding agent.">
-  <meta property="og:description" content="RouteHub is a free, native macOS app that shares your MCPs with Claude Code, Codex, OpenCode and more. No account, no telemetry.">
+  <meta property="og:description" content="Set up your MCPs once for Claude Code, Codex, OpenCode and more. Leave on only the tools you want, and cache repeated calls.">
   <meta property="og:image" content="https://1ucas.github.io/route-hub/images/og.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1280">
@@ -31,7 +31,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "RouteHub",
-    "description": "A free, native macOS app that connects to your MCPs once and shares them with every coding agent.",
+    "description": "A native macOS app that connects to your MCPs once and shares them with every coding agent.",
     "url": "https://1ucas.github.io/route-hub/",
     "image": "https://1ucas.github.io/route-hub/images/og.png",
     "applicationCategory": "DeveloperApplication",
@@ -45,8 +45,14 @@
   <link rel="stylesheet" href="site.css">
   <style>
     /* Hero */
-    .hero { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 28px 64px; align-items: end; padding-block: clamp(32px, 6vw, 72px) clamp(40px, 5vw, 64px); }
-    .hero h1 span { display: block; }
+    .hero { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 28px 64px; align-items: start; padding-block: clamp(32px, 6vw, 72px) clamp(40px, 5vw, 64px); }
+    .hero h1 { grid-column: 1 / -1; }
+    .hero p { max-width: 60ch; }
+    .pitch { margin-bottom: 8px; color: var(--ink); font-size: 1.375rem; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; }
+    .perks { display: grid; gap: 8px; }
+    .perks li { position: relative; padding-left: 26px; }
+    .perks li::before { content: ""; position: absolute; left: 3px; top: .38em; width: 6px; height: 11px; border: solid var(--mint); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    .perks b { color: var(--ink); font-weight: 600; }
     .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
     .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font-size: 1rem; font-weight: 600; text-decoration: none; }
     .button:hover { border-color: var(--dim); }
@@ -118,24 +124,15 @@
     .local dt { color: var(--ink); font-weight: 600; }
     .local dd { margin-top: 4px; max-width: 62ch; }
 
-    /* Build */
-    .build { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 32px 64px; padding-block: clamp(56px, 7vw, 96px); }
-    .build h2 + p { margin-top: 16px; }
-    .steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; counter-reset: step; }
-    .steps li { counter-increment: step; }
-    .steps h3::before { content: counter(step) ". "; color: var(--dim); font-variant-numeric: tabular-nums; }
-    .steps p { margin-top: 4px; max-width: 62ch; }
-    .code { position: relative; margin-top: 12px; }
-    .code pre { padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font-size: .84375rem; line-height: 1.7; overflow-x: auto; }
-    .code + p { margin-top: 12px; }
-    .copy { position: absolute; top: 9px; right: 9px; min-height: 34px; padding: 0 12px; background: var(--night); border: 1px solid var(--line); border-radius: 8px; color: var(--soft); font-family: inherit; font-size: .8125rem; font-weight: 600; cursor: pointer; }
-    .copy:hover { color: var(--ink); border-color: var(--dim); }
+    /* GitHub */
+    .github { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 32px 64px; padding-block: clamp(56px, 7vw, 96px); }
+    .github p { max-width: 62ch; }
 
     @keyframes flow { to { stroke-dashoffset: -20; } }
     @keyframes blink { 0%, 46%, 50%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.07); } }
 
     @media (max-width: 860px) {
-      .hero, .local, .build { grid-template-columns: minmax(0, 1fr); }
+      .hero, .local, .github { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 640px) {
       .map { grid-template-columns: 116px minmax(0, 1fr) 116px; }
@@ -151,8 +148,6 @@
       /* The whole window is too small to read here, so show the part that matters. */
       .view-agent img, .view-mcps img { aspect-ratio: 1; object-fit: cover; border-radius: 14px; }
       .view-mcps img { object-position: 47% 0; }
-      .code pre { padding-bottom: 58px; }
-      .copy { top: auto; bottom: 9px; }
     }
   </style>
 </head>
@@ -160,19 +155,25 @@
   <header class="wrap top">
     <span class="brand"><img src="favicon.svg" alt="" width="28" height="28">RouteHub</span>
     <nav aria-label="Main">
-      <a href="#build">Build it</a>
       <a href="https://github.com/1ucas/route-hub">GitHub</a>
     </nav>
   </header>
 
   <main>
     <div class="wrap hero">
-      <h1><span>Sign in to your MCPs once.</span> <span>Use them in every coding agent.</span></h1>
+      <h1>Using MCPs just became amazing.</h1>
       <div>
-        <p>RouteHub is a free, native macOS app. It connects to your MCPs and shares them with Claude Code, Codex, OpenCode and any other agent that can start a local MCP.</p>
+        <p class="pitch">Sign in once. Use them in every coding agent.</p>
+        <p>RouteHub is a native macOS app that shares your MCPs with Claude Code, Codex, OpenCode and more. No more repeated sign-ins or hand-edited configs.</p>
+      </div>
+      <div>
+        <ul class="perks">
+          <li><b>Set up once</b> for every agent</li>
+          <li><b>Turn on only the tools</b> you want</li>
+          <li><b>Cache the answers</b> to repeated calls</li>
+        </ul>
         <div class="actions">
-          <a class="button main" href="#build">Build from source</a>
-          <a class="button" href="https://github.com/1ucas/route-hub">View on GitHub</a>
+          <a class="button main" href="https://github.com/1ucas/route-hub">View on GitHub</a>
         </div>
       </div>
     </div>
@@ -286,38 +287,14 @@
       </dl>
     </section>
 
-    <section class="wrap ruled build" id="build" aria-labelledby="build-title">
+    <section class="wrap ruled github" aria-labelledby="github-title">
+      <h2 id="github-title">Free and open source</h2>
       <div>
-        <h2 id="build-title">Build it with Xcode</h2>
-        <p>There's no download yet. You need macOS 15 or later and Xcode 26.2 or later.</p>
+        <p>All of it, with no paid plan and no account. The code and the build steps are in the repository.</p>
+        <div class="actions">
+          <a class="button main" href="https://github.com/1ucas/route-hub">Find it on GitHub</a>
+        </div>
       </div>
-      <ol class="steps">
-        <li>
-          <h3>Get the code and build the app</h3>
-          <div class="code"><pre><code>git clone https://github.com/1ucas/route-hub.git
-cd route-hub
-xcodebuild -project RouteHub.xcodeproj -scheme RouteHub \
-  -configuration Release -derivedDataPath .build/app build</code></pre></div>
-          <p>To keep secrets in the Keychain, <a href="https://github.com/1ucas/route-hub#signing">set your signing team</a> first.</p>
-        </li>
-        <li>
-          <h3>Move it to Applications and open it</h3>
-          <p>Do this before you turn on an agent, because agents store the path of the app.</p>
-          <div class="code"><pre><code>mv .build/app/Build/Products/Release/RouteHub.app /Applications/
-open /Applications/RouteHub.app</code></pre></div>
-        </li>
-        <li>
-          <h3>Add your MCPs and turn on your agents</h3>
-          <p>Claude Code, Codex and OpenCode each have a switch. For any other agent that can start a local MCP, add this to its config:</p>
-          <div class="code"><pre><code>{
-  "mcpServers": {
-    "routehub": {
-      "command": "/Applications/RouteHub.app/Contents/MacOS/routehub-connector"
-    }
-  }
-}</code></pre></div>
-        </li>
-      </ol>
     </section>
   </main>
 
@@ -357,23 +334,6 @@ open /Applications/RouteHub.app</code></pre></div>
         creature.style.setProperty('--look-x', `${Math.cos(angle) * reach}px`);
         creature.style.setProperty('--look-y', `${Math.sin(angle) * reach}px`);
       }, { passive: true });
-    }
-
-    for (const block of document.querySelectorAll('.code')) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'copy';
-      button.textContent = 'Copy';
-      button.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(block.querySelector('code').textContent);
-          button.textContent = 'Copied';
-        } catch {
-          button.textContent = 'Copy failed';
-        }
-        setTimeout(() => { button.textContent = 'Copy'; }, 1600);
-      });
-      block.append(button);
     }
   </script>
 </body>
