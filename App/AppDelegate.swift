@@ -26,9 +26,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
-        // The configs may have changed while the user was in another app.
+        // The configs and the permission may have changed while the user was in another app.
         model.refreshAgents()
+        Task { await model.refreshNotificationPermission() }
     }
+
+    /// Some notifications wait until the user leaves the window.
+    func applicationDidResignActive(_ notification: Notification) { signInNotifier.update() }
 
     /// The hub keeps running in the menu bar.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

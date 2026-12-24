@@ -25,9 +25,13 @@ final class AppModel {
     private(set) var status: HubStatus?
     private(set) var agents: [AgentStatus] = []
     private(set) var opensAtLogin = SMAppService.mainApp.status == .enabled
+    /// Nil until macOS has said it.
+    private(set) var notificationPermission: NotificationPermission?
 
     /// Called after each new status.
     @ObservationIgnored var onStatusChange: () -> Void = {}
+    /// Called when the user has allowed notifications.
+    @ObservationIgnored var onNotificationsAllowed: () -> Void = {}
     /// Opens the window. Set by a view, because only a view can open one.
     @ObservationIgnored var openWindow: () -> Void = {}
 
@@ -237,6 +241,25 @@ final class AppModel {
                 title: "The login setting could not be changed", message: error.localizedDescription)
         }
         opensAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    /// Reads the permission again. macOS does not tell when the user changes it.
+    @discardableResult
+    func refreshNotificationPermission() async -> NotificationPermission {
+        let permission = await NotificationPermission.current()
+        if permission != notificationPermission {
+            notificationPermission = permission
+            if permission == .allowed { onNotificationsAllowed() }
+        }
+        return permission
+    }
+
+    /// Asks the user, unless they have answered before.
+    func requestNotificationPermission() {
+        Task {
+            await NotificationPermission.request()
+            await refreshNotificationPermission()
+        }
     }
 }
 

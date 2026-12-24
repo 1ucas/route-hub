@@ -26,6 +26,7 @@ struct SettingsView: View {
                             .accessibilityHint("Without this, the app opens by itself when an agent needs it.")
                         }
                     }
+                    card { notifications }
                 }
                 section("Storage") {
                     if let warning = model.credentialWarning {
@@ -84,9 +85,39 @@ struct SettingsView: View {
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(.ink0)
                     .accessibilityAddTraits(.isHeader)
-                Text("How the app opens, and where it keeps your data.")
+                Text("How the app opens and notifies you, and where it keeps your data.")
                     .font(.system(size: 13.5))
                     .foregroundStyle(.ink2)
+            }
+        }
+    }
+
+    private var notifications: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Notifications")
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(.ink0)
+                Text("Tell you when an MCP needs a sign-in, also when the window is closed.").noteStyle()
+                if model.notificationPermission == .blocked {
+                    Text("macOS blocks them. You can allow them in System Settings.").noteStyle()
+                }
+            }
+            .accessibilityElement(children: .combine)
+            switch model.notificationPermission {
+            case .notAsked:
+                Button("Allow") { model.requestNotificationPermission() }
+                    .buttonStyle(.link(.accent))
+                    .accessibilityLabel("Allow notifications")
+            case .blocked:
+                Badge("Blocked", tone: .warning)
+                Button("Open System Settings") { NotificationPermission.openSystemSettings() }
+                    .buttonStyle(.link(.accent))
+                    .fixedSize()
+            case .allowed:
+                Badge("Allowed", tone: .good)
+            case nil:
+                EmptyView()
             }
         }
     }
