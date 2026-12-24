@@ -43,6 +43,19 @@ public struct CachedAnswer: Identifiable, Hashable, Sendable {
     public let expiresAt: Date
 }
 
+/// Why the cache of an MCP has less than the user may expect. Each case has the name of a tool.
+public enum CacheNotice: Hashable, Sendable {
+    /// A call to this tool may have changed something, so the answers were cleared.
+    case cleared(by: String)
+    /// The last answer of this tool was an error.
+    case error(String)
+    /// The last answer of this tool was over ``maximumAnswerSize``.
+    case tooLarge(String)
+
+    /// In bytes.
+    public static let maximumAnswerSize = 8 << 20
+}
+
 /// What the app shows about one MCP.
 public struct MCPStatus: Identifiable, Hashable, Sendable {
     public internal(set) var definition: MCPDefinition
@@ -57,6 +70,8 @@ public struct MCPStatus: Identifiable, Hashable, Sendable {
     /// The calls answered without asking the MCP.
     public internal(set) var cacheHitCount = 0
     public internal(set) var cachedAnswers: [CachedAnswer] = []
+    /// The last thing that kept an answer out of the cache. Nil once it no longer matters.
+    public internal(set) var cacheNotice: CacheNotice?
     /// The last lines a local MCP wrote to stderr.
     public let errorOutput: [String]
 

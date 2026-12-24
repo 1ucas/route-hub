@@ -230,6 +230,82 @@ struct CacheTests {
         await test.hub.stop()
     }
 
+    // MARK: What goes wrong
+
+    @Test("The app says which tool cleared the answers, until there are new ones")
+    func clearedNotice() async throws {
+        let test = try await hub(caching: "calls")
+        let agent = try await test.connectAgent()
+        // There was nothing to clear.
+        _ = try await agent.call("local__pid")
+        #expect(try await test.status(of: "local").cacheNotice == nil)
+
+        _ = try await agent.call("local__calls")
+        _ = try await agent.call("local__pid")
+        #expect(try await test.status(of: "local").cacheNotice == .cleared(by: "pid"))
+        _ = try await agent.call("local__calls")
+        #expect(try await test.status(of: "local").cacheNotice == nil)
+
+        // The user knows why it is empty.
+        _ = try await agent.call("local__pid")
+        await test.hub.clearCache(of: "local")
+        #expect(try await test.status(of: "local").cacheNotice == nil)
+        await test.hub.stop()
+    }
+
+    @Test("The app says that an error was not kept, until the tool has an answer")
+    func errorNotice() async throws {
+        let test = try await hub(caching: "calls", "echo")
+        let agent = try await test.connectAgent()
+        _ = try await agent.call("local__calls", "fail")
+        #expect(try await test.status(of: "local").cacheNotice == .error("calls"))
+        _ = try await agent.call("local__echo", "other tool")
+        #expect(try await test.status(of: "local").cacheNotice == .error("calls"))
+        _ = try await agent.call("local__calls")
+        #expect(try await test.status(of: "local").cacheNotice == nil)
+        await test.hub.stop()
+    }
+
+    @Test("Agents read in the description that a tool is cached, as soon as it changes")
+    func description() async throws {
+        let test = try await hub()
+        let agent = try await test.connectAgent()
+        func description() async throws -> String? {
+            try await agent.client.listTools().tools.first { $0.name == "local__echo" }?.description
+        }
+        #expect(try await description() == "Fixture tool echo")
+
+        let before = agent.toolChanges.value
+        try await test.hub.setCacheLimit(.seconds(300), for: "echo", of: "local")
+        try await waitUntilTrue("the agent is notified") { agent.toolChanges.value > before }
+        #expect(
+            try await description() == """
+                Fixture tool echo
+
+                Cached by RouteHub: the same arguments get the same answer for up to 5 minutes.
+                """)
+        // The app shows what the MCP says.
+        #expect(try await test.status(of: "local").tools.first?.description == "Fixture tool echo")
+        await test.hub.stop()
+    }
+
+    @Test("A choice that cannot be saved is not made, and the error names the file")
+    func notSaved() async throws {
+        let test = try await hub(caching: "calls")
+        let agent = try await test.connectAgent()
+        _ = try await agent.call("local__calls")
+        let folder = test.paths.data.path(percentEncoded: false)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+        await #expect(throws: ConfigError.notSaved(reason: "Permission denied")) {
+            try await test.hub.setCacheLimit(nil, for: "calls", of: "local")
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
+        let status = try await test.status(of: "local")
+        #expect(status.definition.cacheLimits == ["calls": Self.minute])
+        #expect(status.cachedAnswers.count == 1)
+        await test.hub.stop()
+    }
+
     // MARK: Capacity
 
     @HubActor
@@ -252,6 +328,9 @@ struct CacheTests {
         // Too large to keep, and the others stay.
         try await ask(cache, "e", size: 3000)
         #expect(cache.answers(of: "local").map(\.tool) == ["a", "c", "d"])
+        #expect(cache.notice(about: "local") == .tooLarge("e"))
+        try await ask(cache, "e", size: 1000)
+        #expect(cache.notice(about: "local") == nil)
 
         // What was cleared makes room again.
         cache.clear("local")

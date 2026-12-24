@@ -9,7 +9,7 @@ struct ConfigStore: Sendable {
             var enabled: Bool
             var connection: MCPDefinition.Connection
             /// Left out when no tool is cached.
-            var cacheSeconds: [String: Int64]?
+            var cacheSeconds: [String: Double]?
         }
         var version = 1
         var mcps: [String: Entry]
@@ -29,9 +29,16 @@ struct ConfigStore: Sendable {
             guard file.version == 1 else { throw ConfigError.unsupportedVersion(file.version) }
             var definitions: [String: MCPDefinition] = [:]
             for (id, entry) in file.mcps {
+                let limits = entry.cacheSeconds ?? [:]
+                let maximum = MCPDefinition.maximumCacheLimit.components.seconds
+                for (tool, seconds) in limits
+                where seconds != seconds.rounded() || !(1...Double(maximum)).contains(seconds) {
+                    throw ConfigError.invalid(
+                        reason: "mcps.\(id).cacheSeconds.\(tool) has to be a whole number from 1 to \(maximum)")
+                }
                 let definition = MCPDefinition(
                     id: id, isEnabled: entry.enabled, connection: entry.connection,
-                    cacheLimits: (entry.cacheSeconds ?? [:]).mapValues { .seconds($0) })
+                    cacheLimits: limits.mapValues { .seconds(Int64($0)) })
                 try definition.validate()
                 definitions[id] = definition
             }
@@ -49,11 +56,15 @@ struct ConfigStore: Sendable {
                 File.Entry(
                     enabled: $0.isEnabled, connection: $0.connection,
                     cacheSeconds: $0.cacheLimits.isEmpty
-                        ? nil : $0.cacheLimits.mapValues(\.components.seconds))
+                        ? nil : $0.cacheLimits.mapValues { Double($0.components.seconds) })
             })
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try AtomicFile.write(encoder.encode(file), to: url, permissions: 0o600)
+        do {
+            try AtomicFile.write(encoder.encode(file), to: url, permissions: 0o600)
+        } catch let error as POSIXError {
+            throw ConfigError.notSaved(reason: String(cString: strerror(error.code.rawValue)))
+        }
     }
 
     private static func describe(_ error: any Error) -> String {
@@ -77,12 +88,14 @@ struct ConfigStore: Sendable {
 public enum ConfigError: LocalizedError, Equatable {
     case invalid(reason: String)
     case unsupportedVersion(Int)
+    case notSaved(reason: String)
 
     public var errorDescription: String? {
         switch self {
         case .invalid(let reason): "config.json can’t be read: \(reason)"
         case .unsupportedVersion(let version):
             "config.json was written by a newer RouteHub (version \(version))."
+        case .notSaved(let reason): "config.json can’t be saved: \(reason)"
         }
     }
 }

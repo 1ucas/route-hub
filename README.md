@@ -115,6 +115,10 @@ It is off until you do. The page then shows the answers in the cache, and **Clea
   ends or after **Clear**.
 - **An MCP that is down** still has its answers in the cache, until their time ends.
 - **Errors are never cached.** Identical calls at the same time become one request.
+- **Agents know that an answer can be old.** RouteHub adds it to the description of the tool. When you
+  need a fresh answer, click **Clear**.
+- **When the cache stays empty**, the page says why: a tool that cleared it, an error, or an answer
+  that was too large.
 - **Answers are in memory only**, up to 64 MB or 500 answers for all MCPs together. The ones not used
   for longest go first, and an answer over 8 MB is not kept. All are gone when the app quits.
 

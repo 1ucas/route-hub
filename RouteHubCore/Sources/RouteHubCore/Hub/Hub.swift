@@ -57,6 +57,7 @@ public final class Hub {
                 status.cacheHitCount = cache.hitCount(of: definition.id)
                 status.callCount += status.cacheHitCount
                 status.cachedAnswers = cache.answers(of: definition.id)
+                status.cacheNotice = cache.notice(about: definition.id)
                 return status
             },
             agents: sessions.values.map(\.connection).sorted { $0.connectedAt < $1.connectedAt })
@@ -186,6 +187,8 @@ public final class Hub {
         // What is there was kept for the time set before.
         cache.clear(id, tool: tool)
         publish()
+        // The description says it.
+        toolsDidChange()
     }
 
     /// Forgets the answers kept for an MCP.
@@ -248,12 +251,25 @@ public final class Hub {
         return upstreams.values.sorted { $0.definition.id < $1.definition.id }.flatMap { upstream in
             upstream.tools.map { tool in
                 var tool = tool
+                if let limit = definitions[upstream.definition.id]?.cacheLimits[tool.name] {
+                    tool.description = Self.description(tool.description, cachedFor: limit)
+                }
                 tool.name = ToolName.qualified(tool.name, in: upstream.definition.id)
                 // Tasks are not relayed, so do not offer them.
                 tool.execution = nil
                 return tool
             }
         }
+    }
+
+    /// Tells the model that an answer may be old, and that a repeated call does not run again. It
+    /// has no other way to know.
+    private static func description(_ description: String?, cachedFor limit: Duration) -> String {
+        let time = limit.formatted(
+            .units(allowed: [.days, .hours, .minutes, .seconds], width: .wide)
+                .locale(Locale(identifier: "en_US")))
+        let note = "Cached by RouteHub: the same arguments get the same answer for up to \(time)."
+        return [description, note].compactMap { $0 }.joined(separator: "\n\n")
     }
 
     /// Waits, for a limited time, for MCPs that have not tried to connect yet. The app may have
@@ -275,7 +291,7 @@ public final class Hub {
         guard let limit = definitions[id]?.cacheLimits[tool] else {
             // It may have changed what the kept answers say, also when it failed. An agent has to
             // see its own changes.
-            defer { if !upstream.isReadOnly(tool) { cache.clear(id) } }
+            defer { if !upstream.isReadOnly(tool) { cache.clear(id, because: tool) } }
             return try await upstream.call(tool, arguments: arguments)
         }
         let key = ResponseCache.Key(mcp: id, tool: tool, arguments: arguments)

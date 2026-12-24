@@ -16,7 +16,7 @@ struct MCPDetail: View {
             header
             connection
             problem
-            if !mcp.definition.cacheLimits.isEmpty { cache }
+            if hasCache { cache }
             tools
             if !mcp.errorOutput.isEmpty { output }
         }
@@ -171,6 +171,28 @@ struct MCPDetail: View {
 
     // MARK: Cache
 
+    /// Whether there is something to say. An MCP that is off has no tools, and no answers.
+    private var hasCache: Bool {
+        !mcp.cachedAnswers.isEmpty || mcp.tools.contains { mcp.definition.cacheLimits[$0.name] != nil }
+    }
+
+    /// What the numbers do not explain: why there are fewer answers than expected, or what
+    /// happens to them now.
+    private var cacheNote: String? {
+        guard mcp.state == .connected else {
+            return mcp.cachedAnswers.isEmpty
+                ? nil : "Agents still get these answers while it is not connected, until their time ends."
+        }
+        return switch mcp.cacheNotice {
+        case .cleared(let tool):
+            "A call to “\(tool)” cleared the answers, because it may have changed something. If it only reads, cache it too, and it won’t clear them."
+        case .error(let tool): "The last answer of “\(tool)” was an error, so it was not kept."
+        case .tooLarge(let tool):
+            "The last answer of “\(tool)” was too large to keep. The limit is \(CacheNotice.maximumAnswerSize.formatted(.byteCount(style: .memory)))."
+        case nil: nil
+        }
+    }
+
     private var cache: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 4) {
@@ -185,6 +207,7 @@ struct MCPDetail: View {
                 }
             }
             .padding(.leading, 2)
+            if let cacheNote { Text(cacheNote).noteStyle().padding(.leading, 2) }
             if showsCache, !mcp.cachedAnswers.isEmpty {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {

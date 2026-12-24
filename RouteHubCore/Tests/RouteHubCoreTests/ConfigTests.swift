@@ -128,6 +128,19 @@ struct ConfigTests {
         await hub.stop()
     }
 
+    @Test("A cache time that is not valid is named in the error", arguments: ["0", "1.5", "86401", "1e300"])
+    func invalidCacheTime(value: String) throws {
+        let home = try TemporaryHome()
+        try home.paths.createDataDirectory()
+        try Data(
+            #"{"version": 1, "mcps": {"linear": {"enabled": true, "connection": {"type": "command", "command": "x"}, "cacheSeconds": {"list": \#(value)}}}}"#
+                .utf8
+        ).write(to: home.paths.config)
+        let error = ConfigError.invalid(
+            reason: "mcps.linear.cacheSeconds.list has to be a whole number from 1 to 86400")
+        #expect(throws: error) { try ConfigStore(url: home.paths.config).load() }
+    }
+
     @Test("Secrets are removed from text, longest first, but common short values are not")
     func redactor() {
         let redactor = Redactor(["secret-token", "secret-token-2", "true", ""])

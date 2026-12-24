@@ -22,7 +22,7 @@ final class ResponseCache {
     struct Capacity: Sendable {
         var size = 64 << 20
         /// A larger answer is not kept: it would push out most of the others.
-        var answerSize = 8 << 20
+        var answerSize = CacheNotice.maximumAnswerSize
         var count = 500
     }
 
@@ -41,6 +41,7 @@ final class ResponseCache {
     private var size = 0
     private var requests: [Key: SharedRequest] = [:]
     private var hits: [String: Int] = [:]
+    private var notices: [String: CacheNotice] = [:]
 
     init(capacity: Capacity = Capacity(), onChange: @escaping @HubActor () -> Void) {
         self.capacity = capacity
@@ -65,15 +66,21 @@ final class ResponseCache {
         let request = SharedRequest()
         requests[key] = request
         request.start { [self] in
-            defer { if requests[key] === request { requests[key] = nil } }
-            let result = try await ask()
-            if !result.isError, let summary = await Self.summary(of: result, for: key, limit: limit),
-                // Cleared while the call was running, so the answer may be out of date.
-                requests[key] === request
-            {
-                store(result, summary: summary, for: key, limit: limit)
+            // Not if it was cleared while the call was running: the answer may be out of date.
+            var isWanted: Bool { requests[key] === request }
+            defer { if isWanted { requests[key] = nil } }
+            do {
+                let result = try await ask()
+                if result.isError {
+                    if isWanted { notify(.error(key.tool), about: key.mcp) }
+                } else if let summary = await Self.summary(of: result, for: key, limit: limit), isWanted {
+                    store(result, summary: summary, for: key, limit: limit)
+                }
+                return result
+            } catch {
+                if isWanted, !(error is CancellationError) { notify(.error(key.tool), about: key.mcp) }
+                throw error
             }
-            return result
         }
         return try await request.answer()
     }
@@ -87,20 +94,38 @@ final class ResponseCache {
     /// The calls that were answered without asking the MCP.
     func hitCount(of mcp: String) -> Int { hits[mcp] ?? 0 }
 
+    /// The last thing that kept an answer of an MCP out of the cache.
+    func notice(about mcp: String) -> CacheNotice? { notices[mcp] }
+
     /// Forgets the answers of an MCP, or of one of its tools. Calls that are running still get
     /// their answer, but it is not kept.
-    func clear(_ mcp: String, tool: String? = nil) {
+    ///
+    /// - Parameter cause: The tool whose call is the reason. Nil when the user is.
+    func clear(_ mcp: String, tool: String? = nil, because cause: String? = nil) {
         func isCleared(_ key: Key) -> Bool { key.mcp == mcp && (tool == nil || key.tool == tool) }
-        for key in requests.keys.filter(isCleared) { requests[key] = nil }
+        let running = requests.keys.filter(isCleared)
+        for key in running { requests[key] = nil }
         let cleared = entries.keys.filter(isCleared)
         cleared.forEach(remove)
-        if !cleared.isEmpty { onChange() }
+        if let cause {
+            // Nothing was lost, so there is nothing to explain.
+            guard !running.isEmpty || !cleared.isEmpty else { return }
+            notices[mcp] = .cleared(by: cause)
+        } else {
+            notices[mcp] = nil
+        }
+        onChange()
     }
 
     /// Forgets everything about an MCP, its count of hits included.
     func forget(_ mcp: String) {
         clear(mcp)
         hits[mcp] = nil
+    }
+
+    private func notify(_ notice: CacheNotice, about mcp: String) {
+        notices[mcp] = notice
+        onChange()
     }
 
     private func countHit(of key: Key) {
@@ -111,7 +136,14 @@ final class ResponseCache {
     private func store(
         _ result: CallTool.Result, summary: CachedAnswer, for key: Key, limit: Duration
     ) {
-        guard summary.size <= capacity.answerSize else { return }
+        guard summary.size <= capacity.answerSize else {
+            return notify(.tooLarge(key.tool), about: key.mcp)
+        }
+        switch notices[key.mcp] {
+        // Of another tool, which still has none.
+        case .error(let tool) where tool != key.tool, .tooLarge(let tool) where tool != key.tool: break
+        default: notices[key.mcp] = nil
+        }
         remove(key)
         let expiration = ContinuousClock.now + limit
         let timer = Task { [weak self] in
