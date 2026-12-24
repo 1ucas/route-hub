@@ -92,12 +92,23 @@ Keep the path short. macOS limits the path of a socket to 103 bytes.
 
 - **Control Center** shows the agents, the hub and the MCPs, and has the switch of each agent. You
   see the change to the agent's config before it is made. Open sessions of the agent need a restart.
-- **MCPs** is where you add an MCP, sign in to it, edit it, see its tools, and choose which ones to
-  [cache](#cache).
+- **MCPs** is where you add an MCP, sign in to it, edit it, see its tools, turn off the ones you
+  don't need, and choose which ones to [cache](#cache).
 
 ![The change to the config of Codex, shown before it is applied](screenshots/turn-on-agent.png)
 
 ![The MCPs page, with the tools of one MCP, four of them cached, and the answers in the cache](screenshots/mcps.png)
+
+### Tool switches
+
+Every tool an agent gets takes space in its context. On the MCPs page, each tool has a switch, so
+that agents load only the ones you need. The switch of the MCP itself turns off all of its tools.
+
+- **A switch is for every agent.** A tool that is off is not in the list agents get, and a call to it
+  is refused with an error that says you turned it off.
+- **Open sessions are told** that the list changed, and the MCP stays connected.
+- **Tools are on until you turn them off**, also the ones an MCP adds later.
+- **The cache setting of a tool stays** while it is off. Its cached answers do not.
 
 ### Cache
 
@@ -138,7 +149,7 @@ arguments. Many agents write it like this:
 }
 ```
 
-The agent then has the tools of every MCP in RouteHub.
+The agent then has every tool that is on in RouteHub.
 
 ## How it works
 
@@ -182,7 +193,7 @@ lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSO
 
 | Where | What |
 | --- | --- |
-| `~/.routehub/config.json` | Your MCPs: URLs, commands, the names of headers and variables, and which tools are cached. Never a secret value |
+| `~/.routehub/config.json` | Your MCPs: URLs, commands, the names of headers and variables, and which tools are off or cached. Never a secret value |
 | `~/.routehub/backups/` | The last 10 versions of each agent config, from before each change |
 | `~/.routehub/hub.sock`, `hub.lock` | The socket agents connect to, and the lock that keeps a second copy of the app out |
 | Keychain | OAuth tokens, header values and environment values |
