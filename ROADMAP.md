@@ -52,3 +52,42 @@ tokens for each model endpoint.
 - Kept on this Mac. The app still sends nothing about its use to anyone.
 
 To decide: how long the numbers are kept, and how agents hand over the ones about models.
+
+## Import from agents
+
+Add the MCPs that Claude Code, Codex and OpenCode already have, instead of typing them again.
+
+- The user picks which ones to import.
+- Header and environment values go to the Keychain, never to RouteHub's config.
+- Sign-ins are not copied. An MCP that uses one needs a new sign-in, once.
+- Removing the originals is a separate choice, with the same preview and backup as today. While
+  they stay, the agent has those tools twice.
+
+To decide:
+
+- What to do when two agents have the same MCP with different settings.
+- Whether to read the configs of projects too, such as `.mcp.json`.
+- Whether an unsigned build may remove the originals. It loses secrets when it quits.
+
+## Tool switches
+
+Turn single tools on or off, so that agents load only the ones they need.
+
+- Every tool is on by default, as today.
+- First one switch for all agents, then one per agent.
+- A tool that is off is not listed, and a call to it is refused.
+- Open sessions are told that the list changed.
+
+To decide: whether tools that an MCP adds later start on or off, and how to tell agents apart. The
+name an agent gives itself is enough for convenience, not for protection.
+
+## Sign-in notifications
+
+Tell the user when an MCP needs a sign-in. Today only the app, its menu bar icon and the error that
+the agent gets say so.
+
+- A macOS notification with a Connect button. The browser still opens only after a click.
+- One per MCP, until it connects again.
+
+To decide: when to ask for the permission macOS requires, and whether an MCP that is down also gets
+a notification.
