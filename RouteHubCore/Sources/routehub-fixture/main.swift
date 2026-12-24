@@ -143,7 +143,8 @@ func serveOldProtocol() {
 }
 
 func append(_ line: String, to path: String) {
-    let file = fopen(path, "a")!
+    // The folder is gone once the test has ended.
+    guard let file = fopen(path, "a") else { return }
     fputs(line + "\n", file)
     fclose(file)
 }
