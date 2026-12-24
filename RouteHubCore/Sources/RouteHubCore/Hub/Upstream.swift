@@ -34,7 +34,9 @@ final class Upstream {
     private var redactor = Redactor([])
     /// Some servers accept a connection from anyone, and ask for a sign-in on a tool call.
     private var callNeededSignIn = false
-    /// Some local MCPs quit when the first message is not `initialize`.
+    /// Whether to start with `initialize`, and not with `server/discover`. Some local MCPs quit
+    /// when the first message is another one, and Xcode's answers it with a failed tool call.
+    /// Kept for the next connections as long as it works.
     private var usesHandshake = false
     /// Whether the current attempt got as far as a working connection.
     private var hasConnected = false
@@ -122,33 +124,53 @@ final class Upstream {
         switch definition.connection {
         case .oauth(let url, let clientID):
             let authorizer = makeAuthorizer(url: url, clientID: clientID)
+            // Once for both attempts: the second must not ask for another sign-in.
             if signingIn { gate.open() }
-            try await run(
-                HTTPClientTransport(
-                    endpoint: url, configuration: sessionConfiguration,
-                    maximumMessageLength: AgentSession.maximumMessageLength, authorizer: authorizer),
-                timeout: environment.timing.remoteConnect
-            ) {
-                if signingIn, self.callNeededSignIn, !self.gate.didPresent {
-                    // The connection worked without a sign-in, but a call did not.
-                    _ = try await authorizer.handleChallenge(
-                        HTTPAuthorizationChallenge(statusCode: 401, headers: [:], endpoint: url),
-                        session: URLSession(configuration: self.sessionConfiguration))
+            try await fallingBackToHandshake {
+                try await run(
+                    HTTPClientTransport(
+                        endpoint: url, configuration: sessionConfiguration,
+                        maximumMessageLength: AgentSession.maximumMessageLength, authorizer: authorizer),
+                    timeout: environment.timing.remoteConnect
+                ) {
+                    if signingIn, self.callNeededSignIn, !self.gate.didPresent {
+                        // The connection worked without a sign-in, but a call did not.
+                        _ = try await authorizer.handleChallenge(
+                            HTTPAuthorizationChallenge(statusCode: 401, headers: [:], endpoint: url),
+                            session: URLSession(configuration: self.sessionConfiguration))
+                    }
+                    if signingIn { self.callNeededSignIn = false }
                 }
-                if signingIn { self.callNeededSignIn = false }
             }
         case .headers(let url, _):
             let headers = try await secrets()
             for (name, value) in headers { RedirectGuard.protect(header: name, value: value, for: url) }
-            let transport = HTTPClientTransport(
-                endpoint: url, configuration: sessionConfiguration,
-                maximumMessageLength: AgentSession.maximumMessageLength
-            ) { request in
-                for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+            try await fallingBackToHandshake {
+                let transport = HTTPClientTransport(
+                    endpoint: url, configuration: sessionConfiguration,
+                    maximumMessageLength: AgentSession.maximumMessageLength
+                ) { request in
+                    for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+                }
+                try await run(transport, timeout: environment.timing.remoteConnect)
             }
-            try await run(transport, timeout: environment.timing.remoteConnect)
         case .command(let command, let arguments, _):
-            try await runProcess(command, arguments: arguments)
+            try await fallingBackToHandshake { try await runProcess(command, arguments: arguments) }
+        }
+    }
+
+    /// Runs `attempt`, and once more with `initialize` if the answer to `server/discover` is not
+    /// one. The SDK does this itself only when the answer is an error.
+    private func fallingBackToHandshake(_ attempt: () async throws -> Void) async throws {
+        defer { if !hasConnected { usesHandshake = false } }
+        do {
+            try await attempt()
+        } catch let error as ResultDecodingError
+            where error.expectedTypeName == String(reflecting: DiscoverServer.Result.self)
+            && !Task.isCancelled
+        {
+            usesHandshake = true
+            try await attempt()
         }
     }
 
@@ -200,7 +222,6 @@ final class Upstream {
                 usesHandshake = true
                 return try await runProcess(command, arguments: arguments)
             }
-            usesHandshake = false
             throw UpstreamFailure.temporary("“\(command)” quit with status \(status).")
         }
     }

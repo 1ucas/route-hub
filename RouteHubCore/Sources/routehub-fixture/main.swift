@@ -5,7 +5,14 @@
 //   --changes-early     adds a tool while the first tools/list is being answered
 //   --hang              reads requests and never answers
 //   --exit <status>     writes a line to stderr and quits
-//   --initialize-first  quits unless the first message is `initialize`, as some SDKs do
+//
+// These speak only the protocol that starts with `initialize`. Their one tool, old_tool, quits:
+//
+//   --initialize-first    quits unless the first message is `initialize`, as some SDKs do
+//   --refuses-discovery   answers `server/discover` with an error, as the protocol says
+//   --misreads-discovery  answers it with the result of a failed tool call, as Xcode does
+//   --unreadable-tools    with one of the above: answers `tools/list` that way too
+//   --log <path>          with one of the above: appends the methods it receives to a file
 
 import Foundation
 import MCP
@@ -20,8 +27,9 @@ if let index = arguments.firstIndex(of: "--exit") {
     FileHandle.standardError.write(Data("fixture: cannot start\n".utf8))
     exit(Int32(arguments[index + 1]) ?? 1)
 }
-if arguments.contains("--initialize-first") {
-    serveInitializeFirst()
+let oldProtocol: Set = ["--initialize-first", "--refuses-discovery", "--misreads-discovery"]
+if !oldProtocol.isDisjoint(with: arguments) {
+    serveOldProtocol()
     exit(0)
 }
 
@@ -96,26 +104,46 @@ actor Catalog {
     }
 }
 
-/// Written without the SDK, which accepts other first messages.
-func serveInitializeFirst() {
+/// Written without the SDK, which accepts other first messages and knows discovery.
+func serveOldProtocol() {
+    let log = arguments.firstIndex(of: "--log").map { arguments[$0 + 1] }
     var isInitialized = false
     while let line = readLine() {
         guard let message = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
             let method = message["method"] as? String
         else { continue }
-        if !isInitialized, method != "initialize" { exit(1) }
-        isInitialized = true
+        if let log { append(method, to: log) }
+        if arguments.contains("--initialize-first"), !isInitialized, method != "initialize" { exit(1) }
         guard let id = message["id"] else { continue }
-        let result: [String: Any] =
-            method == "initialize"
-            ? [
+        var answer: [String: Any] = ["jsonrpc": "2.0", "id": id]
+        let failedCall: [String: Any] = [
+            "content": [["type": "text", "text": "unknown method '\(method)'"]], "isError": true,
+        ]
+        switch method {
+        case "initialize":
+            isInitialized = true
+            answer["result"] = [
                 "protocolVersion": "2025-06-18", "capabilities": ["tools": [String: Any]()],
                 "serverInfo": ["name": "old", "version": "1"],
             ]
-            : ["tools": [["name": "old_tool", "inputSchema": ["type": "object"]]]]
-        let answer = try! JSONSerialization.data(
-            withJSONObject: ["jsonrpc": "2.0", "id": id, "result": result])
-        print(String(decoding: answer, as: UTF8.self))
+        case "tools/list" where !arguments.contains("--unreadable-tools"):
+            answer["result"] = ["tools": [["name": "old_tool", "inputSchema": ["type": "object"]]]]
+        case "tools/list":
+            answer["result"] = failedCall
+        case "tools/call":
+            exit(1)
+        case _ where arguments.contains("--misreads-discovery"):
+            answer["result"] = failedCall
+        default:
+            answer["error"] = ["code": -32601, "message": "Method not found"]
+        }
+        print(String(decoding: try! JSONSerialization.data(withJSONObject: answer), as: UTF8.self))
         fflush(stdout)
     }
+}
+
+func append(_ line: String, to path: String) {
+    let file = fopen(path, "a")!
+    fputs(line + "\n", file)
+    fclose(file)
 }
