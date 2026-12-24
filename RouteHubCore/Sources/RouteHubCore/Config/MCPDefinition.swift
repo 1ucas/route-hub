@@ -19,14 +19,19 @@ public struct MCPDefinition: Hashable, Identifiable, Sendable {
     /// For how long the answers of a tool are kept, by the name the MCP gave it. The others are
     /// not cached.
     public var cacheLimits: [String: Duration]
+    /// The tools that no agent gets, by the name the MCP gave them. The others are on, also the
+    /// ones the MCP adds later.
+    public var disabledTools: Set<String>
 
     public init(
-        id: String, isEnabled: Bool = true, connection: Connection, cacheLimits: [String: Duration] = [:]
+        id: String, isEnabled: Bool = true, connection: Connection, cacheLimits: [String: Duration] = [:],
+        disabledTools: Set<String> = []
     ) {
         self.id = id
         self.isEnabled = isEnabled
         self.connection = connection
         self.cacheLimits = cacheLimits
+        self.disabledTools = disabledTools
     }
 
     /// The names of the values this definition needs from the vault.

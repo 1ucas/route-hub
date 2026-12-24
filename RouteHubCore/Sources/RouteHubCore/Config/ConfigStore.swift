@@ -10,6 +10,8 @@ struct ConfigStore: Sendable {
             var connection: MCPDefinition.Connection
             /// Left out when no tool is cached.
             var cacheSeconds: [String: Double]?
+            /// Left out when every tool is on.
+            var disabledTools: [String]?
         }
         var version = 1
         var mcps: [String: Entry]
@@ -38,7 +40,8 @@ struct ConfigStore: Sendable {
                 }
                 let definition = MCPDefinition(
                     id: id, isEnabled: entry.enabled, connection: entry.connection,
-                    cacheLimits: limits.mapValues { .seconds(Int64($0)) })
+                    cacheLimits: limits.mapValues { .seconds(Int64($0)) },
+                    disabledTools: Set(entry.disabledTools ?? []))
                 try definition.validate()
                 definitions[id] = definition
             }
@@ -56,7 +59,8 @@ struct ConfigStore: Sendable {
                 File.Entry(
                     enabled: $0.isEnabled, connection: $0.connection,
                     cacheSeconds: $0.cacheLimits.isEmpty
-                        ? nil : $0.cacheLimits.mapValues { Double($0.components.seconds) })
+                        ? nil : $0.cacheLimits.mapValues { Double($0.components.seconds) },
+                    disabledTools: $0.disabledTools.isEmpty ? nil : $0.disabledTools.sorted())
             })
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

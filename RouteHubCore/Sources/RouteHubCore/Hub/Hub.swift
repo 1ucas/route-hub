@@ -52,7 +52,7 @@ public final class Hub {
                     ?? MCPStatus(
                         definition: definition, state: .off, problem: nil, isSigningIn: false,
                         tools: [], callCount: 0, errorOutput: [])
-                // The time limits of the cache change without a new connection.
+                // The choices about single tools change without a new connection.
                 status.definition = definition
                 status.cacheHitCount = cache.hitCount(of: definition.id)
                 status.callCount += status.cacheHitCount
@@ -177,6 +177,24 @@ public final class Hub {
         upstreams[id]?.start(signingIn: true)
     }
 
+    /// Turns a tool on or off, for every agent. Its time limit in the cache stays for when it is
+    /// on again.
+    public func setEnabled(_ isEnabled: Bool, for tool: String, of id: String) throws {
+        try requireRunning()
+        guard var definition = definitions[id], definition.disabledTools.contains(tool) == isEnabled
+        else { return }
+        if isEnabled {
+            definition.disabledTools.remove(tool)
+        } else {
+            definition.disabledTools.insert(tool)
+        }
+        try save { $0[id] = definition }
+        // Nobody can ask for its answers now, and they would be old later.
+        if !isEnabled { cache.clear(id, tool: tool) }
+        publish()
+        toolsDidChange()
+    }
+
     /// Sets for how long the answers of a tool are kept. Nil turns the cache off for the tool.
     public func setCacheLimit(_ limit: Duration?, for tool: String, of id: String) throws {
         try requireRunning()
@@ -245,13 +263,14 @@ public final class Hub {
         publish()
     }
 
-    /// The tools of every MCP that is on, prefixed.
+    /// The tools that are on, of every MCP that is on, prefixed.
     func listTools() async -> [Tool] {
         await settle { _ in true }
         return upstreams.values.sorted { $0.definition.id < $1.definition.id }.flatMap { upstream in
-            upstream.tools.map { tool in
+            let definition = definitions[upstream.definition.id]
+            return upstream.tools.filter { definition?.disabledTools.contains($0.name) != true }.map { tool in
                 var tool = tool
-                if let limit = definitions[upstream.definition.id]?.cacheLimits[tool.name] {
+                if let limit = definition?.cacheLimits[tool.name] {
                     tool.description = Self.description(tool.description, cachedFor: limit)
                 }
                 tool.name = ToolName.qualified(tool.name, in: upstream.definition.id)
@@ -288,6 +307,13 @@ public final class Hub {
             throw MCPError.invalidParams("Unknown tool “\(name)”. No MCP in RouteHub matches its prefix.")
         }
         await settle { $0 === upstream }
+        // An agent can still have the list from before. The call reaches neither the cache nor the
+        // MCP, so it clears no answers.
+        guard definitions[id]?.disabledTools.contains(tool) != true else {
+            return .failure(
+                "The user turned off the tool “\(tool)” of the MCP “\(id)” in RouteHub, so it was not called. "
+                    + "If you need it, ask the user to turn it on in RouteHub.")
+        }
         guard let limit = definitions[id]?.cacheLimits[tool] else {
             // It may have changed what the kept answers say, also when it failed. An agent has to
             // see its own changes.

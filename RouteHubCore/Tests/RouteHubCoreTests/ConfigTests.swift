@@ -81,7 +81,8 @@ struct ConfigTests {
             MCPDefinition(
                 id: "d",
                 connection: .command(executable: "npx", arguments: ["-y", "x"], environmentNames: ["TOKEN"]),
-                cacheLimits: ["read": .seconds(300), "list": .seconds(1)]),
+                cacheLimits: ["read": .seconds(300), "list": .seconds(1)],
+                disabledTools: ["write", "delete"]),
         ]
         let byID = Dictionary(uniqueKeysWithValues: definitions.map { ($0.id, $0) })
         try store.save(byID)
@@ -96,6 +97,28 @@ struct ConfigTests {
         #expect(try permissions(home.paths.data) == 0o700)
     }
 
+    @Test("A config from before the choices about single tools loads, and has no keys for them until they are used")
+    func withoutToolChoices() throws {
+        let home = try TemporaryHome()
+        try home.paths.createDataDirectory()
+        try Data(
+            #"{"version": 1, "mcps": {"a": {"enabled": true, "connection": {"type": "command", "command": "x"}}}}"#
+                .utf8
+        ).write(to: home.paths.config)
+        let store = ConfigStore(url: home.paths.config)
+        var definitions = try store.load()
+        #expect(definitions["a"]?.disabledTools == [])
+        #expect(definitions["a"]?.cacheLimits == [:])
+
+        func text() throws -> String { try String(contentsOf: home.paths.config, encoding: .utf8) }
+        try store.save(definitions)
+        #expect(try !text().contains("disabledTools"))
+        #expect(try !text().contains("cacheSeconds"))
+        definitions["a"]?.disabledTools = ["write"]
+        try store.save(definitions)
+        #expect(try text().contains("disabledTools"))
+    }
+
     @Test(
         "An invalid config is an error, and stays as it is",
         arguments: [
@@ -105,6 +128,7 @@ struct ConfigTests {
             #"{"version": 1, "mcps": {"a": {"enabled": true, "connection": {"type": "oauth", "url": "http://x.com"}}}}"#,
             #"{"version": 1, "mcps": {"a": {"enabled": true, "connection": {"type": "command", "command": "x"}, "cacheSeconds": {"t": 0}}}}"#,
             #"{"version": 1, "mcps": {"a": {"enabled": true, "connection": {"type": "command", "command": "x"}, "cacheSeconds": {"t": 86401}}}}"#,
+            #"{"version": 1, "mcps": {"a": {"enabled": true, "connection": {"type": "command", "command": "x"}, "disabledTools": "t"}}}"#,
         ])
     func invalid(text: String) async throws {
         let home = try TemporaryHome()
