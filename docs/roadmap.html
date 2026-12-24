@@ -19,7 +19,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:url" content="https://1ucas.github.io/route-hub/roadmap.html">
   <meta property="og:title" content="What's next for RouteHub">
-  <meta property="og:description" content="Six ideas for after the first version, how each would work, and what's still to decide.">
+  <meta property="og:description" content="Five ideas for after the first version, how each would work, and what's still to decide.">
   <meta property="og:image" content="https://1ucas.github.io/route-hub/images/og.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1280">
@@ -33,12 +33,12 @@
     h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: -.024em; }
     .brand { text-decoration: none; }
 
-    /* The plan. Seven rows of 48 with gaps of 16, so the wires end at 24, 88, 152 and on to 408, out of 432.
+    /* The plan. Six rows of 48 with gaps of 16, so the wires end at 24, 88, 152 and on to 344, out of 368.
        Solid is in the app. Dashed is only an idea. */
     .plan { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr); align-items: center; padding-block: clamp(24px, 4vw, 56px) clamp(64px, 8vw, 104px); }
     .intro { padding-right: 48px; }
     .intro p { margin-top: 20px; max-width: 44ch; }
-    .middle { position: relative; height: 432px; --creature: 150px; }
+    .middle { position: relative; height: 368px; --creature: 150px; }
     .wires { position: absolute; top: 0; right: 0; width: calc(100% - var(--creature) / 2); height: 100%; overflow: visible; }
     .wires path { fill: none; stroke: var(--violet); stroke-width: 2; stroke-dasharray: 7 10; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .5; transition: opacity .2s; }
     .wires .done { stroke: var(--mint); stroke-width: 2.5; stroke-dasharray: none; opacity: .8; }
@@ -56,18 +56,17 @@
 
     /* Point at an idea and the creature looks at it */
     .plan:has(li:nth-child(1) a:is(:hover, :focus-visible)) { --look: -40px; }
-    .plan:has(li:nth-child(2) a:is(:hover, :focus-visible)) { --look: -28px; }
-    .plan:has(li:nth-child(3) a:is(:hover, :focus-visible)) { --look: -14px; }
-    .plan:has(li:nth-child(5) a:is(:hover, :focus-visible)) { --look: 14px; }
-    .plan:has(li:nth-child(6) a:is(:hover, :focus-visible)) { --look: 28px; }
-    .plan:has(li:nth-child(7) a:is(:hover, :focus-visible)) { --look: 40px; }
+    .plan:has(li:nth-child(2) a:is(:hover, :focus-visible)) { --look: -24px; }
+    .plan:has(li:nth-child(3) a:is(:hover, :focus-visible)) { --look: -8px; }
+    .plan:has(li:nth-child(4) a:is(:hover, :focus-visible)) { --look: 8px; }
+    .plan:has(li:nth-child(5) a:is(:hover, :focus-visible)) { --look: 24px; }
+    .plan:has(li:nth-child(6) a:is(:hover, :focus-visible)) { --look: 40px; }
     .plan:has(li:nth-child(1) a:is(:hover, :focus-visible)) .wires path:nth-of-type(1),
     .plan:has(li:nth-child(2) a:is(:hover, :focus-visible)) .wires path:nth-of-type(2),
     .plan:has(li:nth-child(3) a:is(:hover, :focus-visible)) .wires path:nth-of-type(3),
     .plan:has(li:nth-child(4) a:is(:hover, :focus-visible)) .wires path:nth-of-type(4),
     .plan:has(li:nth-child(5) a:is(:hover, :focus-visible)) .wires path:nth-of-type(5),
-    .plan:has(li:nth-child(6) a:is(:hover, :focus-visible)) .wires path:nth-of-type(6),
-    .plan:has(li:nth-child(7) a:is(:hover, :focus-visible)) .wires path:nth-of-type(7) { opacity: 1; }
+    .plan:has(li:nth-child(6) a:is(:hover, :focus-visible)) .wires path:nth-of-type(6) { opacity: 1; }
 
     /* One idea */
     .idea { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 20px 64px; padding-block: clamp(44px, 5vw, 72px); }
@@ -106,17 +105,16 @@
     <div class="wrap plan">
       <div class="intro">
         <h1>What's next for RouteHub</h1>
-        <p>Six ideas for after the first version. None of them has code yet, and there are no dates. The response cache and switches for single tools were on this list too, and now they're in the app.</p>
+        <p>Five ideas for after the first version. None of them has code yet, and there are no dates. The response cache, switches for single tools and sign-in notifications were on this list too, and now they're in the app.</p>
       </div>
       <div class="middle" aria-hidden="true">
-        <svg class="wires" viewBox="0 0 100 432" preserveAspectRatio="none">
-          <path class="done" d="M0 216C55 216 45 24 100 24"/>
-          <path d="M0 216C55 216 45 88 100 88"/>
-          <path d="M0 216C55 216 45 152 100 152"/>
-          <path d="M0 216H100"/>
-          <path d="M0 216C55 216 45 280 100 280"/>
-          <path d="M0 216C55 216 45 344 100 344"/>
-          <path d="M0 216C55 216 45 408 100 408"/>
+        <svg class="wires" viewBox="0 0 100 368" preserveAspectRatio="none">
+          <path class="done" d="M0 184C55 184 45 24 100 24"/>
+          <path d="M0 184C55 184 45 88 100 88"/>
+          <path d="M0 184C55 184 45 152 100 152"/>
+          <path d="M0 184C55 184 45 216 100 216"/>
+          <path d="M0 184C55 184 45 280 100 280"/>
+          <path d="M0 184C55 184 45 344 100 344"/>
         </svg>
         <svg class="creature" viewBox="172 194 680 640">
           <defs><linearGradient id="body" gradientUnits="userSpaceOnUse" x1="230" y1="210" x2="800" y2="800"><stop offset="0" stop-color="#9A7BFF"/><stop offset=".5" stop-color="#4C9BFF"/><stop offset="1" stop-color="#2FE0B5"/></linearGradient></defs>

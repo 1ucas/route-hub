@@ -133,6 +133,22 @@ It is off until you do. The page then shows the answers in the cache, and **Clea
 - **Answers are in memory only**, up to 64 MB or 500 answers for all MCPs together. The ones not used
   for longest go first, and an answer over 8 MB is not kept. All are gone when the app quits.
 
+### Sign-in notifications
+
+Now and then an MCP needs a new sign-in, such as when its token can no longer be renewed. RouteHub
+often runs with no window, so a macOS notification names the MCP.
+
+- **Connect** opens the browser to sign in. A click on the notification itself opens the window on
+  that MCP.
+- **There is one per MCP**, until it connects again. It goes away when the MCP connects, is turned
+  off or is removed. After a restart of the app, an MCP that still needs a sign-in can get another.
+- **None is shown** while the window is in front, for a sign-in that you cancelled or that failed, or
+  for an MCP that is down. The app keeps trying to reach that one by itself.
+- **macOS asks for your permission** after you sign in to an MCP. To change your answer, open System
+  Settings and go to Notifications. Without it, the window and the menu bar still show which MCP needs
+  a sign-in.
+- **It stays on your Mac.** No server is involved.
+
 ### Other agents
 
 The Control Center sets up Claude Code, Codex and OpenCode. Any other agent that can start a local
@@ -171,8 +187,7 @@ agent ──stdio──▶ routehub-connector ──Unix socket──▶ RouteHu
 - **A repeated call to a cached tool** stops at the app, which answers it from memory. See
   [Cache](#cache).
 - **The browser opens only when you click Connect.** In the background the app renews tokens. When
-  an MCP needs a sign-in, a macOS notification says so, with a Connect button. After your first
-  sign-in, macOS asks if you allow notifications.
+  an MCP needs a sign-in, it says so. See [Sign-in notifications](#sign-in-notifications).
 
 | Folder | Contents |
 | --- | --- |
