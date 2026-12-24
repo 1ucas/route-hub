@@ -3,12 +3,12 @@ import UserNotifications
 
 /// Whether macOS shows the notifications of the app. The user decides, and macOS keeps it.
 enum NotificationPermission {
-    case notAsked, blocked, allowed
+    case notAsked, denied, allowed
 
     static nonisolated func current() async -> Self {
         switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
         case .notDetermined: .notAsked
-        case .denied: .blocked
+        case .denied: .denied
         default: .allowed
         }
     }

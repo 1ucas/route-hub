@@ -99,8 +99,8 @@ struct SettingsView: View {
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(.ink0)
                 Text("Tell you when an MCP needs a sign-in, also when the window is closed.").noteStyle()
-                if model.notificationPermission == .blocked {
-                    Text("macOS blocks them. You can allow them in System Settings.").noteStyle()
+                if model.notificationPermission == .denied {
+                    Text("The permission was denied. You can allow notifications in System Settings.").noteStyle()
                 }
             }
             .accessibilityElement(children: .combine)
@@ -109,8 +109,8 @@ struct SettingsView: View {
                 Button("Allow") { model.requestNotificationPermission() }
                     .buttonStyle(.link(.accent))
                     .accessibilityLabel("Allow notifications")
-            case .blocked:
-                Badge("Blocked", tone: .warning)
+            case .denied:
+                Badge("Denied", tone: .warning)
                 Button("Open System Settings") { NotificationPermission.openSystemSettings() }
                     .buttonStyle(.link(.accent))
                     .fixedSize()

@@ -146,7 +146,7 @@ often runs with no window, so a macOS notification names the MCP.
   for an MCP that is down. The app keeps trying to reach that one by itself.
 - **macOS asks for your permission** after you sign in to an MCP. **Settings** in RouteHub shows
   whether notifications are allowed. If they are not, it has a button to allow them, or to open System
-  Settings when macOS blocks them.
+  Settings when the permission was denied.
 - **Without the permission**, the window and the menu bar still show which MCP needs a sign-in. When
   you allow notifications, you get the ones you missed for MCPs that still need it.
 - **It stays on your Mac.** No server is involved.
