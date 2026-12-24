@@ -34,6 +34,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Some notifications wait until the user leaves the window.
     func applicationDidResignActive(_ notification: Notification) { signInNotifier.update() }
 
+    /// Shows the window when a person opens the app while it runs without one. SwiftUI does not do
+    /// this when the connector started the app.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        // Agents that start at the same time each open the app, which must not show it. Only a
+        // person's opening makes the app active.
+        guard sender.isActive, !hasVisibleWindows else { return true }
+        model.openWindow()
+        return false
+    }
+
     /// The hub keeps running in the menu bar.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
