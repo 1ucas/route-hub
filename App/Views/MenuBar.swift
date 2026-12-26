@@ -6,7 +6,7 @@ struct MenuBarLabel: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Image(systemName: hasProblem ? "exclamationmark.triangle" : "point.3.connected.trianglepath.dotted")
+        (hasProblem ? Image(systemName: "exclamationmark.triangle") : Image(.menuBar))
             .accessibilityLabel(hasProblem ? "RouteHub, needs attention" : "RouteHub")
             // Here because the menu bar icon is there from the start, also without a window.
             .onAppear {

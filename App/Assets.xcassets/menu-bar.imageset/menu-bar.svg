@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="136.25 138.25 751.5 751.5">
+  <!-- The body of AppIcon.icon in one color. The eye is a hole, larger than in the app icon so that it stays clear at this size. -->
+  <path fill-rule="evenodd" d="M512 200C722 200 846 316 846 500V758A70 70 0 0 1 706 758V612A62 62 0 0 0 582 612V758A70 70 0 0 1 442 758V612A62 62 0 0 0 318 612V758A70 70 0 0 1 178 758V500C178 316 302 200 512 200ZM392 410a120 120 0 1 0 240 0a120 120 0 1 0 -240 0Z"/>
+  <circle cx="538" cy="410" r="54"/>
+</svg>
