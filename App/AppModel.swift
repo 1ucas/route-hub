@@ -213,6 +213,52 @@ final class AppModel {
         try configurator.apply(definition, isOn: isOn)
     }
 
+    func matches(_ item: DirectMCP, definition: MCPDefinition) async -> Bool {
+        await hub?.matchesDirectEntry(item, definition: definition) ?? false
+    }
+
+    func migrate(_ item: DirectMCP, id: String, existing: MCPDefinition?, remove: Bool) async throws {
+        guard let hub, let agent = AgentDefinition.all.first(where: { $0.id == item.agentID }) else {
+            throw DirectMCP.Problem("The hub is unavailable.")
+        }
+        defer { refreshAgents() }
+        let current = configurator.status(of: agent)
+        guard current.state != .outdated, current.direct.contains(item) else {
+            throw DirectMCP.Problem("The agent config changed or needs a connector update. Refresh and review it again.")
+        }
+        let settings = try item.settings()
+        if remove, !settings.secrets.isEmpty, credentialWarning != nil {
+            throw DirectMCP.Problem("This build stores credentials only until quit. Keep the direct entry or use a Keychain-enabled build.")
+        }
+        let target = existing ?? MCPDefinition(id: id, connection: settings.connection)
+        if existing == nil {
+            try await hub.add(target, secrets: settings.secrets)
+        }
+        var startedSignIn = false
+        let deadline = ContinuousClock.now + .seconds(150)
+        while ContinuousClock.now < deadline {
+            try Task.checkCancellation()
+            guard let status = await hub.status.mcps.first(where: { $0.id == id }),
+                status.definition == target else {
+                throw DirectMCP.Problem("The hub entry changed. Review the connection again.")
+            }
+            switch status.state {
+            case .connected:
+                try configurator.finishMigration(item, remove: remove)
+                return
+            case .needsSignIn where !startedSignIn:
+                startedSignIn = true
+                await hub.signIn(id)
+            case .connecting: break
+            case .needsSignIn where status.isSigningIn: break
+            default:
+                throw DirectMCP.Problem("The direct entry was kept. Check “\(id)” in MCPs and retry after it connects.")
+            }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        throw DirectMCP.Problem("Verification timed out. The direct entry was kept.")
+    }
+
     /// The path of a file, with `~` for the home folder.
     func shortPath(_ file: URL) -> String {
         let path = file.path(percentEncoded: false)

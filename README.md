@@ -95,6 +95,14 @@ Keep the path short. macOS limits the path of a socket to 103 bytes.
 - **MCPs** is where you add an MCP, sign in to it, edit it, see its tools, turn off the ones you
   don't need, and choose which ones to [cache](#cache).
 
+Direct MCPs in each agent’s user config appear as pills below its card. Click a pill to migrate that connection or reuse a matching hub connection under another name. Review the account and enabled tools when choosing an existing connection. All agents using RouteHub can access its enabled tools.
+
+RouteHub checks that the hub can list tools before backing up the agent config and removing the selected direct entry. Uncheck the removal option to keep both routes. Project configs and entries with unsupported settings require manual setup.
+
+![Direct MCP pills below the Claude Code and Codex cards](screenshots/direct-mcps.png)
+
+![Reviewing a direct MCP migration to an existing hub connection](screenshots/migrate-connection.png)
+
 ![The change to the config of Codex, shown before it is applied](screenshots/turn-on-agent.png)
 
 ![The MCPs page, with the tools of one MCP, three of them off and four cached, and the answers in the cache](screenshots/mcps.png)

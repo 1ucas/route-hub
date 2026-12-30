@@ -6,6 +6,8 @@ struct ControlCenterView: View {
     @Environment(AppModel.self) private var model
     @State private var review: ConfigReview?
 
+    @State private var direct: DirectMCP?
+
     private static let padding: CGFloat = 32
     private static let maxWidth: CGFloat = 1560
     /// What the title, the note and the space around them need.
@@ -25,7 +27,7 @@ struct ControlCenterView: View {
                         space: CGSize(
                             width: min(window.size.width, Self.maxWidth) - 2 * Self.padding,
                             height: window.size.height - Self.heightBesideGraph),
-                        onReviewAgent: review, onSelect: { model.show($0) }, onAdd: { model.startAdding() }
+                        onReviewAgent: review, onDirect: { direct = $0 }, onSelect: { model.show($0) }, onAdd: { model.startAdding() }
                     )
                     Spacer(minLength: 20)
                     Text("Turning an agent on adds one entry to its own config and changes nothing else.\nYou see the change before it is made, and a backup is kept.")
@@ -41,6 +43,7 @@ struct ControlCenterView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .sheet(item: $direct) { MigrationReview(item: $0) }
         .sheet(item: $review) { ConfigReviewDialog(review: $0) }
     }
 

@@ -15,6 +15,7 @@ public struct AgentStatus: Identifiable, Hashable, Sendable {
     public let name: String
     public let state: AgentState
     public let configFile: URL
+    public var direct: [DirectMCP] = []
 
     /// Whether the agent opened the connection, by the name it gives itself: `claude-code` and
     /// “Claude Code” are the same.
@@ -75,18 +76,62 @@ public struct AgentConfigurator: Sendable {
 
     public func status(of agent: AgentDefinition) -> AgentStatus {
         let file = configFile(of: agent)
-        return AgentStatus(id: agent.id, name: agent.name, state: state(of: agent, in: file), configFile: file)
+        guard agent.markers.contains(where: { exists(home.appending(path: $0)) }) else {
+            return AgentStatus(id: agent.id, name: agent.name, state: .notInstalled, configFile: file)
+        }
+        do {
+            return try inspect(agent, file: file)
+        } catch {
+            return AgentStatus(
+                id: agent.id, name: agent.name, state: .unreadable(error.localizedDescription), configFile: file)
+        }
     }
 
-    private func state(of agent: AgentDefinition, in file: URL) -> AgentState {
-        guard agent.markers.contains(where: { exists(home.appending(path: $0)) }) else { return .notInstalled }
-        do {
-            guard let text = try read(file), !text.isBlank else { return .off }
-            guard let entry = try parse(text, agent, file).value(at: agent.entryPath) else { return .off }
-            return isCurrent(entry, for: agent) ? .on : .outdated
-        } catch {
-            return .unreadable(error.localizedDescription)
+    private func inspect(_ agent: AgentDefinition, file: URL) throws -> AgentStatus {
+        let document = try parse(try read(file) ?? "", agent, file)
+        let entry = document.value(at: agent.entryPath)
+        let state: AgentState = entry.map { isCurrent($0, for: agent) ? .on : .outdated } ?? .off
+        var status = AgentStatus(id: agent.id, name: agent.name, state: state, configFile: file)
+        if case .object(let fields) = document.value(at: agent.section) {
+            status.direct = fields.filter { $0.key != AgentDefinition.entryName && !startsConnector($0.value) }.map {
+                DirectMCP(id: $0.key, agentID: agent.id, agentName: agent.name, file: file, value: $0.value, connectorEntry: entry)
+            }.sorted { $0.id < $1.id }
         }
+        return status
+    }
+
+    /// Re-read after verification. Enable the connector and optionally remove the reviewed
+    /// entry in one backed-up write, preserving unrelated edits made since review.
+    public func finishMigration(_ item: DirectMCP, remove: Bool) throws {
+        guard let agent = AgentDefinition.all.first(where: { $0.id == item.agentID }),
+            configFile(of: agent) == item.file, let before = try read(item.file) else {
+            throw DirectMCP.Problem("The agent config changed. Refresh and review it again.")
+        }
+        var document = try parse(before, agent, item.file)
+        let path = agent.section + [item.id]
+        let connectorEntry = document.value(at: agent.entryPath)
+        guard document.value(at: path) == item.value, connectorEntry == item.connectorEntry else {
+            throw DirectMCP.Problem("The agent entry changed. Refresh and review it again.")
+        }
+        if let connectorEntry {
+            guard isCurrent(connectorEntry, for: agent) else {
+                throw DirectMCP.Problem("Update the RouteHub connector in this agent first.")
+            }
+        } else {
+            try turnOn(agent, over: nil, in: &document)
+        }
+        if remove {
+            try document.remove(at: path)
+            guard document.value(at: path) == nil else {
+                throw DirectMCP.Problem("The config has repeated entries. Review it before migrating.")
+            }
+        }
+        guard document.text != before else { return }
+        try backUp(before, of: agent, item.file)
+        guard try read(item.file) == before else {
+            throw AgentConfigError.keepsChanging(file: item.file.lastPathComponent)
+        }
+        try write(ConfigChange(file: item.file, before: before, after: document.text))
     }
 
     /// Whether the entry starts this connector. Keys the user or the agent added do not matter,

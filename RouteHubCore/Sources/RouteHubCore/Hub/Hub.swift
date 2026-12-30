@@ -162,6 +162,20 @@ public final class Hub {
         Set((try? await environment.vault.secrets(for: id).keys) ?? [:].keys)
     }
 
+    /// OAuth account identity is unavailable from an agent config. Require an explicit choice.
+    public func matchesDirectEntry(_ item: DirectMCP, definition: MCPDefinition) async -> Bool {
+        guard let settings = try? item.settings(), definition.disabledTools.isEmpty,
+            definition.isEnabled else { return false }
+        switch (settings.connection, definition.connection) {
+        case (.command(let exe, let args, _), .command(let other, let otherArgs, _)):
+            guard exe == other, args == otherArgs else { return false }
+        case (.headers(let url, _), .headers(let other, _)):
+            guard url == other else { return false }
+        default: return false
+        }
+        return (try? await environment.vault.secrets(for: definition.id)) == settings.secrets
+    }
+
     /// Connects again now, without opening the browser. Also cancels a sign-in.
     public func reconnect(_ id: String) { upstreams[id]?.start() }
 

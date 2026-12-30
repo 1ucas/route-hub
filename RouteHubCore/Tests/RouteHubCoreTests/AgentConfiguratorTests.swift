@@ -38,6 +38,60 @@ struct AgentConfiguratorTests {
             as? Int
     }
 
+    @Test("Migrating an alias enables the connector, backs up the file and preserves its siblings")
+    func migrateOne() throws {
+        let before = #"{"mcpServers":{"issues":{"url":"https://example.org/mcp"},"other":{"command":"test"}}}"#
+        try write(before, to: ".claude.json")
+        let item = try #require(configurator.status(of: claude).direct.first)
+        #expect(item.id == "issues")
+        try configurator.finishMigration(item, remove: true)
+        let status = configurator.status(of: claude)
+        #expect(status.state == .on)
+        #expect(status.direct.map(\.id) == ["other"])
+        let backups = try FileManager.default.contentsOfDirectory(at: home.paths.backups.appending(path: claude.id), includingPropertiesForKeys: nil)
+        #expect(try String(contentsOf: #require(backups.first), encoding: .utf8) == before)
+    }
+
+    @Test("Cleanup opt-out preserves TOML settings, and a stale review cannot delete an edited entry")
+    func keepOrEdit() throws {
+        let path = ".codex/config.toml"
+        let before = "[mcp_servers.work]\ncommand = 'test'\n[mcp_servers.work.env]\nACCOUNT = 'first'\n"
+        try write(before, to: path)
+        let item = try #require(configurator.status(of: codex).direct.first)
+        #expect(try item.settings().secrets == ["ACCOUNT": "first"])
+        try configurator.finishMigration(item, remove: false)
+        let reviewed = try #require(configurator.status(of: codex).direct.first)
+        let edited = try read(path).replacing("'first'", with: "'second'")
+        try write(edited, to: path)
+        #expect(throws: DirectMCP.Problem.self) { try configurator.finishMigration(reviewed, remove: true) }
+        #expect(try read(path) == edited)
+    }
+
+    @Test("Direct entries with unknown or disabled settings stay visible for review")
+    func unsupportedDirect() throws {
+        try write(#"{"mcp":{"servers":{"local":{"type":"local","command":["test","--work"]},"disabled":{"command":["test"],"enabled":false},"custom":{"command":["test"],"permissions":[]}}}}"#, to: ".config/opencode/opencode.json")
+        let items = configurator.status(of: openCode).direct
+        #expect(items.map(\.id) == ["custom", "disabled", "local"])
+        for item in items.prefix(2) { #expect(throws: DirectMCP.Problem.self) { try item.settings() } }
+        #expect(try items.last?.settings().connection == .command(executable: "test", arguments: ["--work"], environmentNames: []))
+    }
+
+    @Test("Candidate aliases can share an endpoint while using different credentials")
+    func matchCredentials() async throws {
+        let address = URL(string: "https://example.org/mcp")!
+        try write(#"{"mcpServers":{"alias":{"url":"https://example.org/mcp","headers":{"Authorization":"A"}}}}"#, to: ".claude.json")
+        let item = try #require(configurator.status(of: claude).direct.first)
+        let definition = MCPDefinition(id: "existing", connection: .headers(url: address, names: ["Authorization"]))
+        let vault = CredentialVault.memory(reason: "test")
+        let test = try await TestHub(vault: vault)
+        #expect(try item.settings().connection.sharesTarget(with: definition.connection))
+        try await vault.setSecrets(["Authorization":"B"], for: definition.id)
+        #expect(await !test.hub.matchesDirectEntry(item, definition: definition))
+        try await vault.setSecrets(["Authorization":"A"], for: definition.id)
+        #expect(await test.hub.matchesDirectEntry(item, definition: definition))
+        await test.hub.stop()
+    }
+
     @Test("Claude Code: on and off leave the rest of the file as it was")
     func claudeCode() throws {
         let before = """

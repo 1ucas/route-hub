@@ -9,18 +9,38 @@ struct HubGraph: View {
     /// The width to fill, and the height to stay in when that is possible.
     let space: CGSize
     let onReviewAgent: (_ id: GraphAgent.ID, _ isOn: Bool, _ isPreview: Bool) -> Void
+    let onDirect: (DirectMCP) -> Void
     let onSelect: (MCPStatus) -> Void
     let onAdd: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let layout = GraphLayout(space: space, agents: agents.count, mcps: mcps.count)
+        let layout = GraphLayout(space: space, agents: agents.count, mcps: mcps.count, hasPills: agents.contains { !$0.direct.isEmpty })
         ZStack {
             HubBeams(beams: beams(layout), core: layout.core, isAnimated: !reduceMotion)
             ForEach(Array(agents.enumerated()), id: \.element.id) { index, agent in
                 AgentNode(agent: agent, size: layout.agentNode) { onReviewAgent(agent.id, $0, $1) }
                     .position(layout.agent(index))
+                if !agent.direct.isEmpty {
+                    HStack(spacing: 5) {
+                        ForEach(agent.direct.prefix(2)) { item in
+                            DirectPill(item: item) { onDirect(item) }
+                        }
+                        if agent.direct.count > 2 {
+                            Menu("+\(agent.direct.count - 2)") {
+                                ForEach(agent.direct.dropFirst(2)) { item in
+                                    Button(item.id) { onDirect(item) }
+                                }
+                            }
+                            .fixedSize()
+                        }
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.ink2)
+                    .frame(width: layout.agentNode.width - 8, alignment: .leading)
+                    .position(x: layout.agent(index).x, y: layout.agent(index).y + 55)
+                }
             }
             HubCore(state: hub)
                 .position(layout.core)
@@ -56,7 +76,8 @@ struct GraphLayout {
     let agents: Int
     let mcps: Int
 
-    private static let agentGap: CGFloat = 94
+    var hasPills = false
+    private var agentGap: CGFloat { hasPills ? 132 : 94 }
     private static let mcpGap: CGFloat = 66
     private static let compactGap: CGFloat = 52
     private static let margin: CGFloat = 20
@@ -73,14 +94,14 @@ struct GraphLayout {
 
     var size: CGSize {
         // The hub and its rings need the last one.
-        let height = max(CGFloat(rows) * gap, CGFloat(agents) * Self.agentGap, 220) + Self.margin
+        let height = max(CGFloat(rows) * gap, CGFloat(agents) * agentGap, 220) + Self.margin
         return CGSize(width: space.width, height: height)
     }
 
     var core: CGPoint { CGPoint(x: size.width / 2, y: size.height / 2) }
 
     func agent(_ index: Int) -> CGPoint {
-        CGPoint(x: nodeWidth / 2, y: core.y + offset(index, of: agents) * Self.agentGap)
+        CGPoint(x: nodeWidth / 2, y: core.y + offset(index, of: agents) * agentGap)
     }
 
     func mcp(_ index: Int) -> CGPoint {
@@ -104,6 +125,7 @@ struct GraphAgent: Identifiable {
     let state: AgentState?
     /// The path of its config, to read.
     var config: String?
+    var direct: [DirectMCP] = []
     let sessions: Int
 
     var isConnected: Bool { sessions > 0 }
@@ -144,7 +166,7 @@ struct GraphAgent: Identifiable {
         let known = agents.map { agent in
             GraphAgent(
                 id: agent.id, name: agent.name, state: agent.state, config: path(agent.configFile),
-                sessions: connections.count { agent.opened($0) })
+                direct: agent.direct, sessions: connections.count { agent.opened($0) })
         }
         let others = connections.filter { connection in !agents.contains { $0.opened(connection) } }
         return known
@@ -215,6 +237,44 @@ private struct HubCore: View {
 
     private var isRunning: Bool { state == .running }
     private var isFailed: Bool { if case .failed = state { true } else { false } }
+}
+
+private struct DirectPill: View {
+    let item: DirectMCP
+    let action: () -> Void
+    @State private var hovered = false
+
+    private let peach = Color(red: 1, green: 0.70, blue: 0.50)
+    private let rose = Color(red: 0.94, green: 0.44, blue: 0.63)
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Icon(.Icons.mcp, size: 12)
+                    .foregroundStyle(.inkOnBrand)
+                    .frame(width: 19, height: 19)
+                    .background(LinearGradient(colors: [peach, rose], startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
+                Text(item.id)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .lineLimit(1).truncationMode(.middle)
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(peach)
+                    .accessibilityHidden(true)
+            }
+            .padding(.leading, 3).padding(.trailing, 9).frame(height: 25)
+            .foregroundStyle(.ink0)
+            .background(
+                LinearGradient(colors: [rose.opacity(hovered ? 0.33 : 0.19), peach.opacity(0.10)],
+                               startPoint: .leading, endPoint: .trailing), in: Capsule())
+            .overlay { Capsule().strokeBorder(peach.opacity(hovered ? 0.8 : 0.34)) }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help("Review direct MCP “\(item.id)” in \(item.agentName)")
+        .accessibilityLabel("Review direct MCP \(item.id) in \(item.agentName)")
+    }
 }
 
 private struct AgentNode: View {
