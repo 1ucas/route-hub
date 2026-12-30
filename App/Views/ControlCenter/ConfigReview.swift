@@ -25,6 +25,14 @@ struct ConfigReviewDialog: View {
             action: { try model.apply(review.agent, isOn: review.isOn) }
         ) {
             VStack(spacing: 0) {
+                if review.isOn, review.agent.state != .outdated {
+                    Text("This adds RouteHub to \(review.agent.name). Your existing MCPs will still connect directly.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.ink1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                }
                 Text(model.shortPath(review.change.file))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.ink3)
