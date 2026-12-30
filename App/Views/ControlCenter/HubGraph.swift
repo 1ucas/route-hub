@@ -250,10 +250,6 @@ private struct DirectPill: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Icon(.Icons.mcp, size: 9)
-                    .foregroundStyle(.inkOnBrand)
-                    .frame(width: 15, height: 15)
-                    .background(LinearGradient(colors: [peach, rose], startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
                 Text(item.id)
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .lineLimit(1).truncationMode(.middle)
@@ -262,7 +258,7 @@ private struct DirectPill: View {
                     .foregroundStyle(peach)
                     .accessibilityHidden(true)
             }
-            .padding(.leading, 3).padding(.trailing, 9).frame(height: 25)
+            .padding(.horizontal, 9).frame(height: 25)
             .foregroundStyle(.ink0)
             .background(
                 LinearGradient(colors: [rose.opacity(hovered ? 0.33 : 0.19), peach.opacity(0.10)],
