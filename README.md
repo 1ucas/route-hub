@@ -268,16 +268,19 @@ cached answers and the counters on the MCP page intact.
 
 ![Activity timeline with sample calls](screenshots/activity.jpg)
 
-**Token counts** are optional per-call reports. Agent tokens come from the tool request and MCP
-tokens from the result. A reused or shared response adds no extra MCP tokens. Each total covers
-only calls with reports. Hover over an abbreviated count such as **20.0K** to see the exact number.
-A dash means unavailable. RouteHub cannot see the agent’s full conversation
-or count tokens sent directly to a model provider.
+**Request tokens** count the tool name (including the MCP prefix) and arguments sent by the agent.
+**Response tokens** count the result returned to the agent, including structured data and error
+messages. Each agent receives its own response, so a cache hit counts in both directions.
 
-For clients and servers that report usage, RouteHub reads integer counts in `_meta.usage` on
-`tools/call`: `total_tokens` or the sum of `input_tokens` and `output_tokens`. It also accepts
-camelCase equivalents or `prompt_tokens` with `completion_tokens`. Send counts for this call only.
-This is an optional convention. Clients and servers may omit it.
+RouteHub uses the bundled [cl100k_base tokenizer](https://github.com/openai/tiktoken) on this Mac.
+It counts compact JSON with sorted keys and skips the JSON-RPC envelope and top-level `_meta`.
+Binary attachments count as their base64 text in JSON. History stores only the counts for these
+measurements. No requests go to a token counting service.
+
+These numbers measure MCP traffic. An agent may shorten a result or use a model with a different
+tokenizer, so the totals can differ from the provider’s bill. Hover over an abbreviated count
+such as **20.0K** for the exact number. A dash means no measurement is available. Older calls
+remain in history without token counts, since RouteHub never saved their payloads there.
 
 ## How it works
 
@@ -334,7 +337,7 @@ lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSO
 | `~/.hermes/config.yaml` | One entry, `mcp_servers.routehub`, when Hermes is on |
 | `~/.cursor/mcp.json` | One entry, `mcpServers.routehub`, when Cursor is on |
 
-Usage & Activity records completion time, agent, MCP, tool name, outcome, duration, cache status and reported
+Usage & Activity records completion time, agent, MCP, tool name, outcome, duration, cache status and local
 token counts. History excludes arguments, results and error messages.
 
 Cached answers are in memory only, and are gone when the app quits.
@@ -369,4 +372,4 @@ See [ROADMAP.md](ROADMAP.md) for what comes next.
 
 Copyright 2026 Lucas Maciel. Licensed under the [Apache License 2.0](LICENSE).
 
-The icons and logos have their own terms: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+For the terms covering icons, logos and the tokenizer, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

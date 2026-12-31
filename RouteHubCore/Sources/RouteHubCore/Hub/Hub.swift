@@ -353,7 +353,7 @@ public final class Hub {
     }
 
     func callTool(
-        _ name: String, arguments: [String: Value]?, session: UUID, agentTokens: Int? = nil
+        _ name: String, arguments: [String: Value]?, session: UUID
     ) async throws -> CallTool.Result {
         guard let (id, tool) = ToolName.split(name), let upstream = upstreams[id] else {
             throw MCPError.invalidParams("Unknown tool “\(name)”. No MCP in RouteHub matches its prefix.")
@@ -362,14 +362,12 @@ public final class Hub {
             return .failure("The RouteHub session has ended.")
         }
         let start = ContinuousClock.now
-        var outcome = ToolActivity.Outcome.blocked
-        var hit = false
-        var mcpTokens: Int?
-        defer {
+        func record(_ outcome: ToolActivity.Outcome, result: CallTool.Result? = nil, error: MCPError? = nil) async {
+            let counts = await TrafficTokens.measure(name: name, arguments: arguments, result: result, error: error)
             let event = ToolActivity(
                 agent: String((connection.name ?? "Unknown").prefix(100)), mcp: id,
                 tool: String(tool.prefix(256)), duration: start.duration(to: .now),
-                outcome: outcome, agentTokens: agentTokens, mcpTokens: mcpTokens)
+                outcome: outcome, requestTokens: counts.request, responseTokens: counts.response)
             history?.append(event)
             publish()
         }
@@ -378,16 +376,21 @@ public final class Hub {
         await settle { $0 === upstream && definitions[id]?.isEnabled(for: connection.agentID) == true }
         guard upstreams[id] === upstream, let definition = definitions[id],
             definition.isEnabled(for: connection.agentID) else {
-            return .failure("The MCP “\(id)” is unavailable to this agent in RouteHub. The tool was not called.")
+            let denied = CallTool.Result.failure("The MCP “\(id)” is unavailable to this agent in RouteHub. The tool was not called.")
+            await record(.blocked, result: denied)
+            return denied
         }
         // An agent can still have the list from before. The call reaches neither the cache nor the
         // MCP, so it clears no answers.
         guard !definition.disabledTools.contains(tool) else {
-            return .failure(
+            let denied = CallTool.Result.failure(
                 "The user turned off the tool “\(tool)” of the MCP “\(id)” in RouteHub, so it was not called. "
                     + "If you need it, ask the user to turn it on in RouteHub.")
+            await record(.blocked, result: denied)
+            return denied
         }
         do {
+            var hit = false
             let result: CallTool.Result
             if let limit = definition.cacheLimits[tool] {
                 let key = ResponseCache.Key(mcp: id, tool: tool, arguments: arguments)
@@ -399,11 +402,11 @@ public final class Hub {
                 defer { if !upstream.isReadOnly(tool) { cache.clear(id, because: tool) } }
                 result = try await upstream.call(tool, arguments: arguments)
             }
-            outcome = result.isError ? .error : (hit ? .cacheHit : .success)
-            if !hit { mcpTokens = ToolActivity.tokens(result.meta) }
+            // A cache hit still delivers a complete response to the agent.
+            await record(result.isError ? .error : (hit ? .cacheHit : .success), result: result)
             return result
         } catch {
-            outcome = error is CancellationError ? .cancelled : .error
+            await record(error is CancellationError ? .cancelled : .error, error: error as? MCPError)
             throw error
         }
     }

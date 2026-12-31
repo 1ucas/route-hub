@@ -112,12 +112,14 @@ struct UsageView: View {
                 metric("Errors", summary.errors.formatted(), "exclamationmark.triangle", .warning,
                        "\(percent(summary.errors, summary.calls)) of calls")
                 metric("Avg. duration", duration(summary.average), "timer", .mint, "Including cache hits")
-                metric("Agent tokens", UsageSummary.compactTokens(summary.agentTokens), "cpu", .violet, reports(summary.agentReports))
-                    .help(tokenDetail(summary.agentTokens))
-                metric("MCP tokens", UsageSummary.compactTokens(summary.mcpTokens), "server.rack", .cyan, reports(summary.mcpReports))
-                    .help(tokenDetail(summary.mcpTokens))
+                metric("Request tokens", UsageSummary.compactTokens(summary.requestTokens), "arrow.up.circle", .violet,
+                       coverage(summary.measuredRequests, of: summary.calls))
+                    .help(tokenDetail(summary.requestTokens))
+                metric("Response tokens", UsageSummary.compactTokens(summary.responseTokens), "arrow.down.circle", .cyan,
+                       coverage(summary.measuredResponses, of: summary.calls))
+                    .help(tokenDetail(summary.responseTokens))
             }
-            Text("Token counts come from per-call reports. A dash means no report. Model activity outside RouteHub is excluded.")
+            Text("RouteHub counts MCP requests and responses locally with cl100k_base. Model providers may count tokens differently.")
                 .font(.system(size: 12)).foregroundStyle(.ink2)
             VStack(spacing: 0) {
                 HStack {
@@ -125,7 +127,7 @@ struct UsageView: View {
                     Spacer()
                     SegmentedPicker(label: "Group by", options: Grouping.allCases.map { ($0, $0.rawValue) }, selection: $group)
                 }.padding(.bottom, 18)
-                columns([group.rawValue, "Calls", "Errors", "Cache hits", "Avg. duration", "Agent tokens", "MCP tokens"])
+                columns([group.rawValue, "Calls", "Errors", "Cache hits", "Avg. duration", "Request tokens", "Response tokens"])
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(rows, id: \.name) { row in
@@ -176,8 +178,8 @@ struct UsageView: View {
                 number(stats.errors.formatted(), color: stats.errors > 0 ? .danger : .ink2)
                 number(stats.cacheHits.formatted())
                 number(duration(stats.average))
-                number(UsageSummary.compactTokens(stats.agentTokens), detail: tokenDetail(stats.agentTokens))
-                number(UsageSummary.compactTokens(stats.mcpTokens), detail: tokenDetail(stats.mcpTokens))
+                number(UsageSummary.compactTokens(stats.requestTokens), detail: tokenDetail(stats.requestTokens))
+                number(UsageSummary.compactTokens(stats.responseTokens), detail: tokenDetail(stats.responseTokens))
             }.frame(height: 52)
         }.monospacedDigit()
     }
@@ -234,12 +236,12 @@ struct UsageView: View {
         (Double(part) / Double(total)).formatted(.percent.precision(.fractionLength(0...1)))
     }
 
-    private func reports(_ count: Int) -> String {
-        count == 0 ? "No reports" : "Reported on \(count) \(count == 1 ? "call" : "calls")"
+    private func coverage(_ count: Int, of total: Int) -> String {
+        count == 0 ? "No measurements" : "Measured on \(count) of \(total) calls"
     }
 
     private func tokenDetail(_ count: Int?) -> String {
-        guard let count else { return "No reports" }
+        guard let count else { return "No measurement" }
         return count == 1 ? "1 token" : "\(count.formatted()) tokens"
     }
 

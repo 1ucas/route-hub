@@ -69,7 +69,7 @@ See which tools agents use and how they discover them.
 
 ### Usage & Activity (in development)
 
-Compare calls, errors, cache hits, response times and reported token counts by agent, MCP or tool. Keep the latest 1,000 calls per MCP on this Mac across restarts. Inspect them in a timeline and clear saved history at any time. Keep arguments and results out of the history.
+Compare calls, errors, cache hits, response times and token counts by agent, MCP or tool. Count request and response tokens locally, including cached responses. Keep the latest 1,000 calls per MCP on this Mac across restarts. Inspect them in a timeline and clear saved history at any time. Keep arguments and results out of the history.
 
 ## Access controls
 

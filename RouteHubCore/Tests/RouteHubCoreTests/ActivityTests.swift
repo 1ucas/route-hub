@@ -15,7 +15,7 @@ struct ActivityTests {
         func event(_ mcp: String, _ index: Int) -> ToolActivity {
             ToolActivity(
                 agent: "Codex", mcp: mcp, tool: "lookup", duration: .milliseconds(index),
-                outcome: .success, agentTokens: index, mcpTokens: nil)
+                outcome: .success, requestTokens: index, responseTokens: nil)
         }
         for index in 0..<1_000 {
             for name in names { history.append(event(name, index)) }
@@ -110,13 +110,15 @@ struct ActivityTests {
         #expect(!String(describing: events).contains("private"))
         let summary = UsageSummary(events)
         #expect(summary.calls == 4 && summary.errors == 1 && summary.cacheHits == 1)
-        #expect(summary.average > .zero && summary.agentTokens == nil && summary.mcpTokens == nil)
+        #expect(summary.average > .zero)
+        #expect(summary.measuredRequests == 4 && summary.measuredResponses == 4)
+        #expect(events.allSatisfy { ($0.requestTokens ?? 0) > 0 && ($0.responseTokens ?? 0) > 0 })
         try await test.hub.clearActivity()
         #expect(await test.hub.status.activity.isEmpty)
         await test.hub.stop()
     }
 
-    @Test func cachedReports() async throws {
+    @Test func countCacheHitsAndIgnoreReportedUsage() async throws {
         let test = try await TestHub()
         try await test.hub.add(Fixture.definition("local"))
         try await test.hub.setCacheLimit(.seconds(60), for: "calls", of: "local")
@@ -128,17 +130,53 @@ struct ActivityTests {
         }
         let summary = UsageSummary(await test.hub.status.activity)
         #expect(summary.cacheHits == 1)
-        #expect(summary.agentTokens == 30 && summary.agentReports == 2)
-        #expect(summary.mcpTokens == 35 && summary.mcpReports == 1)
+        #expect(summary.requestTokens == 30 && summary.measuredRequests == 2)
+        #expect(summary.responseTokens == 24 && summary.measuredResponses == 2)
         await test.hub.stop()
     }
 
-    @Test func tokenReports() {
-        #expect(ToolActivity.tokens(["usage": ["total_tokens": 42, "input_tokens": 20]]) == 42)
-        #expect(ToolActivity.tokens(["usage": ["inputTokens": 12, "outputTokens": 5]]) == 17)
-        #expect(ToolActivity.tokens(["usage": ["total_tokens": 0]]) == 0)
-        #expect(ToolActivity.tokens(["usage": ["input_tokens": 12]]) == nil)
-        #expect(ToolActivity.tokens(["usage": ["total_tokens": -1]]) == nil)
-        #expect(ToolActivity.tokens(["usage": ["total_tokens": .int(Int.max)]]) == nil)
+    @Test func previousHistoryHasNoLocalMeasurements() throws {
+        let event = ToolActivity(
+            agent: "Codex", mcp: "local", tool: "echo", duration: .milliseconds(4),
+            outcome: .success, requestTokens: 7, responseTokens: 9)
+        let json = String(decoding: try JSONEncoder().encode(event), as: UTF8.self)
+            .replacingOccurrences(of: "requestTokens", with: "agentTokens")
+            .replacingOccurrences(of: "responseTokens", with: "mcpTokens")
+        let old = try JSONDecoder().decode(ToolActivity.self, from: Data(json.utf8))
+        #expect(old.id == event.id && old.completedAt == event.completedAt)
+        #expect(old.requestTokens == nil && old.responseTokens == nil)
+        let summary = UsageSummary([old, event])
+        #expect(summary.calls == 2 && summary.requestTokens == 7 && summary.responseTokens == 9)
+        #expect(summary.measuredRequests == 1 && summary.measuredResponses == 1)
+    }
+
+    @Test func localPayloads() async {
+        let counts = await TrafficTokens.measure(
+            name: "local__echo", arguments: ["value": "olá 👋"], result: .text("olá 👋"), error: nil)
+        #expect(counts.request == 16 && counts.response == 15)
+        let structured = await TrafficTokens.measure(
+            name: "local__echo", arguments: nil, result: .init(structuredContent: ["x": 42]), error: nil)
+        #expect(structured.response == 11)
+        let failure = await TrafficTokens.measure(
+            name: "local__echo", arguments: nil, result: .failure("failed"), error: nil)
+        #expect(failure.response == 17)
+        let cancelled = await TrafficTokens.measure(name: "local__echo", arguments: nil, result: nil, error: nil)
+        #expect(cancelled.request != nil && cancelled.response == nil)
+    }
+
+    // Expected counts from tiktoken's cl100k_base encode_ordinary.
+    @Test func tokenizerReferenceCases() throws {
+        let tokenizer = try #require(CL100K.shared)
+        for (text, expected) in [
+            ("", 0), ("hello world", 2), ("hello, world!", 4),
+            ("I’m here! we're I'll they've CAN'T", 12),
+            ("你好，世界！ 👋🏽 café 🦊 e\u{301}", 18), ("お誕生日おめでとう", 9),
+            ("antidisestablishmentarianism", 6), ("2 + 2 = 4", 7), ("<|endoftext|>", 7),
+            ("  \n\t\r\n  1234567890\n", 9), (String(repeating: "🌍", count: 150), 450),
+            (String(repeating: "a", count: 10_000), 1_250),
+            (String(repeating: "abcde", count: 2_000), 4_000),
+        ] {
+            #expect(tokenizer.count(text) == expected)
+        }
     }
 }

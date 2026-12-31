@@ -13,13 +13,18 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", exact: "1.0.0"),
+        .package(url: "https://github.com/apple/swift-collections.git", from: "1.7.8"),
         .package(url: "https://github.com/jpsim/Yams.git", exact: "6.4.1")
     ],
     targets: [
         .target(name: "RouteHubIPC"),
         .target(
             name: "RouteHubCore",
-            dependencies: ["RouteHubIPC", .product(name: "MCP", package: "swift-sdk"), "Yams"]
+            dependencies: [
+                "RouteHubIPC", .product(name: "MCP", package: "swift-sdk"), "Yams",
+                .product(name: "HeapModule", package: "swift-collections"),
+            ],
+            resources: [.process("Resources")]
         ),
         // A small stdio MCP used by the tests. Not a product: it never ships.
         .executableTarget(
