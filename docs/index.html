@@ -105,7 +105,7 @@
 
     /* The app */
     .app { padding-bottom: clamp(72px, 10vw, 128px); }
-    .views { display: flex; width: fit-content; margin-top: 24px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; }
+    .views { display: flex; flex-wrap: wrap; width: fit-content; margin-top: 24px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; }
     .views label { padding: 8px 18px; border-radius: 10px; font-size: .9375rem; font-weight: 600; line-height: 1.5; cursor: pointer; }
     .views label:hover { color: var(--ink); }
     .views input:checked + label { background: var(--ink); color: var(--night); }
@@ -113,6 +113,7 @@
     .view { display: none; margin-top: 24px; }
     .app:has(#view-center:checked) .view-center,
     .app:has(#view-agent:checked) .view-agent,
+    .app:has(#view-migrate:checked) .view-migrate,
     .app:has(#view-mcps:checked) .view-mcps { display: block; }
     .view img { width: 100%; height: auto; border-radius: 1.1%/1.76%; box-shadow: 0 0 0 1px var(--line); }
     .view figcaption { margin-top: 18px; max-width: 64ch; }
@@ -234,11 +235,12 @@
         <legend class="hidden">Choose a screen of the app</legend>
         <input class="hidden" type="radio" name="view" id="view-center" checked><label for="view-center">Control Center</label>
         <input class="hidden" type="radio" name="view" id="view-agent"><label for="view-agent">Turn on an agent</label>
+        <input class="hidden" type="radio" name="view" id="view-migrate"><label for="view-migrate">Migrate an MCP</label>
         <input class="hidden" type="radio" name="view" id="view-mcps"><label for="view-mcps">MCPs</label>
       </fieldset>
       <figure class="view view-center">
-        <img src="images/control-center.webp" width="2000" height="1250" alt="The Control Center: Claude Code and Codex on the left, the hub in the middle, and four connected MCPs on the right.">
-        <figcaption>See which agents are on, which MCPs are connected and how many tools they share. Each agent has one switch.</figcaption>
+        <img src="images/control-center.webp" width="2000" height="1250" alt="The Control Center with direct MCP pills below Claude Code and Codex, and workspace-tools connected through the hub.">
+        <figcaption>See each agent’s direct MCPs below its card. Click a pill to review moving that connection to the hub.</figcaption>
       </figure>
       <figure class="view view-agent">
         <img src="images/turn-on-agent.webp" width="2000" height="1250" loading="lazy" alt="A preview of the change to Codex's config.toml, two added lines, with the buttons Cancel and Apply change.">
@@ -247,6 +249,10 @@
       <figure class="view view-mcps">
         <img src="images/mcps.webp" width="2000" height="1250" loading="lazy" alt="The MCPs page, with the 16 tools of the Linear MCP, three of them turned off, a switch and a Cache menu on each one, and four cached answers with the time each has left.">
         <figcaption>Add an MCP with a sign-in, an API key or a local command. Then browse its tools, see which ones only read, turn off the ones you don't need, and choose which ones to cache.</figcaption>
+      </figure>
+      <figure class="view view-migrate">
+        <img src="images/migrate-connection.webp" width="2000" height="1250" loading="lazy" alt="Migrating Claude Code’s workspace MCP to the existing workspace-tools hub connection, with removal of the direct entry checked.">
+        <figcaption>Reuse an existing hub connection, even under another name. RouteHub verifies the connection before backing up the agent config and removing the direct entry. Uncheck removal to keep both.</figcaption>
       </figure>
     </section>
 

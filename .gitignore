@@ -1,6 +1,7 @@
 # Xcode
 xcuserdata/
 DerivedData/
+/RouteHub.app/
 *.xcresult
 
 # Swift packages
