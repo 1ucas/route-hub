@@ -63,3 +63,51 @@ RouteHub already lets you choose agents for a whole MCP. A future option could l
 a tool like issue search with everyone while reserving issue creation for one agent.
 
 An open question is how to show per-agent exceptions alongside the shared switches in Advanced.
+
+## Profiles and accounts
+
+Keep work and personal tools separate across agents.
+
+- **Profiles** — Save a set of MCPs and agent permissions as Work or Personal. Preview what changes before switching.
+- **Project routing** — When an agent reliably identifies its project, apply the matching profile to that session. Otherwise let the user choose.
+- **Multiple accounts** — Keep separate sign-ins for the same service and show which account each profile uses.
+- **Tool aliases** — Give tools distinct names so an agent can tell two issue trackers apart.
+- **Favorites** — Pin frequently adjusted tools at the top of Advanced.
+
+## Context and discovery
+
+Help users decide which tools an agent needs.
+
+- **Context budget** — Estimate how many tokens tool definitions take per MCP and agent. Flag clients that load tools on demand and preview savings before hiding unused or overlapping tools.
+- **Dynamic tool discovery** — Let agents search, inspect and call tools on demand through RouteHub. Enforce the same permissions and compare latency and token use with native discovery.
+- **Local activity timeline** — Show the time, agent, MCP, tool and outcome of recent calls on this Mac. Leave out arguments and results and let users clear the history.
+
+## Access controls
+
+These controls would cover calls through RouteHub. Direct connections bypass them.
+
+- **Approval prompts** — Ask before an agent runs a sensitive tool. Show the agent and target, then offer to deny, allow once or remember the choice.
+- **Temporary access** — Grant access to an MCP for 15 minutes, an hour or until RouteHub quits. Restore the previous permissions when the grant ends.
+- **Read-only mode** — Hide and block tools unless the MCP marks them read-only. Explain that the server supplies this label and may be wrong.
+- **Tool change review** — Show added and removed tools and changes to descriptions or input schemas. Offer to hold new or changed tools for review.
+- **Pause all calls** — Block new calls across all agents with one switch while preserving their settings. Calls already sent may finish.
+
+## Testing and recovery
+
+Check a connection and fix problems without starting an agent.
+
+- **MCP Playground** — Build an input form from a tool’s schema, run a test and inspect the result and timing. Confirm calls that could change data.
+- **Connection Doctor** — Check configuration, sign-in and tool listing in sequence. Show the failed step and a suggested fix.
+- **Connection health** — Show the last successful connection, response time and any sign-in needed beside each MCP.
+- **Automatic reconnect** — Retry disconnected MCPs after sleep or network changes, spacing out attempts and prompting when a new sign-in is needed.
+- **Duplicate detection** — Flag direct connections that overlap with hub routes and compare accounts and settings before suggesting migration.
+- **Restore backups** — Preview the difference between an agent’s current config and a saved backup before restoring it.
+
+## Shortcuts and sharing
+
+Make common changes quickly and reuse a setup on another Mac.
+
+- **Menu bar controls** — Check connection status, switch profiles or pause calls without opening Control Center.
+- **Keyboard shortcuts** — Assign shortcuts to frequent actions such as switching profiles or toggling an MCP.
+- **Command-line interface** — Check status, select a profile or disable an MCP from a terminal or script.
+- **Portable configurations** — Export selected MCP definitions and profile settings for a teammate. Omit credentials, preview changes on import and ask for secrets locally.

@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RouteHub roadmap: what comes after the first version</title>
-  <meta name="description" content="Ideas for RouteHub, the macOS app that shares your MCPs with every coding agent: a catalog of approved MCPs, model endpoints, usage, import and tool switches per agent.">
+  <meta name="description" content="Ideas for RouteHub, the macOS app that shares your MCPs with every coding agent: a catalog of approved MCPs, model endpoints, usage, import, profiles, tool access and troubleshooting.">
   <meta name="author" content="Lucas Maciel">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#080813">
@@ -19,7 +19,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:url" content="https://1ucas.github.io/route-hub/roadmap.html">
   <meta property="og:title" content="What's next for RouteHub">
-  <meta property="og:description" content="Five ideas for after the first version, how each would work, and what's still to decide.">
+  <meta property="og:description" content="Ideas for future versions, how each would work, and what's still to decide.">
   <meta property="og:image" content="https://1ucas.github.io/route-hub/images/og.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1280">
@@ -104,7 +104,7 @@
     <div class="wrap plan">
       <div class="intro">
         <h1>What's next for RouteHub</h1>
-        <p>Five ideas for future versions, with no dates set. The response cache, switches for single tools and sign-in notifications were on this list too, and now they're in the app.</p>
+        <p>Ideas for future versions, with no dates set. The response cache, switches for single tools and sign-in notifications were on this list too, and now they're in the app.</p>
       </div>
       <div class="middle" aria-hidden="true">
         <svg class="wires" viewBox="0 0 100 368" preserveAspectRatio="none">
@@ -133,6 +133,11 @@
           <li><a href="#usage">Usage</a></li>
           <li><a href="#import">Import from agents</a></li>
           <li><a href="#switches">Tool switches per agent</a></li>
+          <li><a href="#profiles">Profiles and accounts</a></li>
+          <li><a href="#context">Context and discovery</a></li>
+          <li><a href="#access">Access controls</a></li>
+          <li><a href="#diagnostics">Testing and recovery</a></li>
+          <li><a href="#shortcuts">Shortcuts and sharing</a></li>
         </ul>
       </nav>
     </div>
@@ -224,6 +229,74 @@
             <li>How should per-agent exceptions appear alongside the shared switches in Advanced?</li>
           </ul>
         </div>
+      </div>
+    </section>
+
+    <section class="wrap ruled idea" id="profiles" aria-labelledby="profiles-title">
+      <h2 id="profiles-title">Profiles and accounts</h2>
+      <div>
+        <p class="lead">Keep work and personal tools separate across agents.</p>
+        <ul>
+          <li><strong>Profiles</strong> — Save a set of MCPs and agent permissions as Work or Personal. Preview what changes before switching.</li>
+          <li><strong>Project routing</strong> — When an agent reliably identifies its project, apply the matching profile to that session. Otherwise let the user choose.</li>
+          <li><strong>Multiple accounts</strong> — Keep separate sign-ins for the same service and show which account each profile uses.</li>
+          <li><strong>Tool aliases</strong> — Give tools distinct names so an agent can tell two issue trackers apart.</li>
+          <li><strong>Favorites</strong> — Pin frequently adjusted tools at the top of Advanced.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wrap ruled idea" id="context" aria-labelledby="context-title">
+      <h2 id="context-title">Context and discovery</h2>
+      <div>
+        <p class="lead">Help users decide which tools an agent needs.</p>
+        <ul>
+          <li><strong>Context budget</strong> — Estimate how many tokens tool definitions take per MCP and agent. Flag clients that load tools on demand and preview savings before hiding unused or overlapping tools.</li>
+          <li><strong>Dynamic tool discovery</strong> — Let agents search, inspect and call tools on demand through RouteHub. Enforce the same permissions and compare latency and token use with native discovery.</li>
+          <li><strong>Local activity timeline</strong> — Show the time, agent, MCP, tool and outcome of recent calls on this Mac. Leave out arguments and results and let users clear the history.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wrap ruled idea" id="access" aria-labelledby="access-title">
+      <h2 id="access-title">Access controls</h2>
+      <div>
+        <p class="lead">These controls would cover calls through RouteHub. Direct connections bypass them.</p>
+        <ul>
+          <li><strong>Approval prompts</strong> — Ask before an agent runs a sensitive tool. Show the agent and target, then offer to deny, allow once or remember the choice.</li>
+          <li><strong>Temporary access</strong> — Grant access to an MCP for 15 minutes, an hour or until RouteHub quits. Restore the previous permissions when the grant ends.</li>
+          <li><strong>Read-only mode</strong> — Hide and block tools unless the MCP marks them read-only. Explain that the server supplies this label and may be wrong.</li>
+          <li><strong>Tool change review</strong> — Show added and removed tools and changes to descriptions or input schemas. Offer to hold new or changed tools for review.</li>
+          <li><strong>Pause all calls</strong> — Block new calls across all agents with one switch while preserving their settings. Calls already sent may finish.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wrap ruled idea" id="diagnostics" aria-labelledby="diagnostics-title">
+      <h2 id="diagnostics-title">Testing and recovery</h2>
+      <div>
+        <p class="lead">Check a connection and fix problems without starting an agent.</p>
+        <ul>
+          <li><strong>MCP Playground</strong> — Build an input form from a tool’s schema, run a test and inspect the result and timing. Confirm calls that could change data.</li>
+          <li><strong>Connection Doctor</strong> — Check configuration, sign-in and tool listing in sequence. Show the failed step and a suggested fix.</li>
+          <li><strong>Connection health</strong> — Show the last successful connection, response time and any sign-in needed beside each MCP.</li>
+          <li><strong>Automatic reconnect</strong> — Retry disconnected MCPs after sleep or network changes, spacing out attempts and prompting when a new sign-in is needed.</li>
+          <li><strong>Duplicate detection</strong> — Flag direct connections that overlap with hub routes and compare accounts and settings before suggesting migration.</li>
+          <li><strong>Restore backups</strong> — Preview the difference between an agent’s current config and a saved backup before restoring it.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="wrap ruled idea" id="shortcuts" aria-labelledby="shortcuts-title">
+      <h2 id="shortcuts-title">Shortcuts and sharing</h2>
+      <div>
+        <p class="lead">Make common changes quickly and reuse a setup on another Mac.</p>
+        <ul>
+          <li><strong>Menu bar controls</strong> — Check connection status, switch profiles or pause calls without opening Control Center.</li>
+          <li><strong>Keyboard shortcuts</strong> — Assign shortcuts to frequent actions such as switching profiles or toggling an MCP.</li>
+          <li><strong>Command-line interface</strong> — Check status, select a profile or disable an MCP from a terminal or script.</li>
+          <li><strong>Portable configurations</strong> — Export selected MCP definitions and profile settings for a teammate. Omit credentials, preview changes on import and ask for secrets locally.</li>
+        </ul>
       </div>
     </section>
   </main>
