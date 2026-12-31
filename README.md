@@ -265,7 +265,8 @@ cached answers and the counters on the MCP page intact.
 
 **Token counts** are optional per-call reports. Agent tokens come from the tool request and MCP
 tokens from the result. A reused or shared response adds no extra MCP tokens. Each total covers
-only calls with reports. A dash means unavailable. RouteHub cannot see the agent’s full conversation
+only calls with reports. Hover over an abbreviated count such as **20.0K** to see the exact number.
+A dash means unavailable. RouteHub cannot see the agent’s full conversation
 or count tokens sent directly to a model provider.
 
 For clients and servers that report usage, RouteHub reads integer counts in `_meta.usage` on

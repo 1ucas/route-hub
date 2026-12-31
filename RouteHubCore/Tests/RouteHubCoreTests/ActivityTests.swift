@@ -6,6 +6,18 @@ import Testing
 
 @Suite("Usage and activity")
 struct ActivityTests {
+    @Test func compactTokenCounts() {
+        #expect(UsageSummary.compactTokens(nil) == "—")
+        #expect(UsageSummary.compactTokens(0) == "0")
+        #expect(UsageSummary.compactTokens(800) == "800")
+        #expect(UsageSummary.compactTokens(999) == "999")
+        #expect(UsageSummary.compactTokens(1_000) == "1.0K")
+        #expect(UsageSummary.compactTokens(20_002) == "20.0K")
+        #expect(UsageSummary.compactTokens(999_950) == "1.0M")
+        #expect(UsageSummary.compactTokens(1_200_333) == "1.2M")
+        #expect(UsageSummary.compactTokens(4_210_999_000) == "4.2B")
+    }
+
     @Test func outcomesAndClear() async throws {
         let test = try await TestHub()
         try await test.hub.add(Fixture.definition("local"))

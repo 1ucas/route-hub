@@ -41,6 +41,15 @@ public struct ToolActivity: Identifiable, Hashable, Sendable {
 }
 
 public struct UsageSummary {
+    /// Use a fixed decimal point and K/M/B suffixes regardless of the Mac's region.
+    public static func compactTokens(_ count: Int?) -> String {
+        guard let count else { return "—" }
+        guard count >= 1_000 else { return String(count) }
+        return count.formatted(
+            .number.notation(.compactName).precision(.fractionLength(1))
+                .rounded(rule: .toNearestOrAwayFromZero).locale(Locale(identifier: "en_US")))
+    }
+
     public let calls: Int
     public let errors: Int
     public let cacheHits: Int

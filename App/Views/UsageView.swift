@@ -109,8 +109,10 @@ struct UsageView: View {
                 metric("Errors", summary.errors.formatted(), "exclamationmark.triangle", .warning,
                        "\(percent(summary.errors, summary.calls)) of calls")
                 metric("Avg. duration", duration(summary.average), "timer", .mint, "Including cache hits")
-                metric("Agent tokens", tokens(summary.agentTokens), "cpu", .violet, reports(summary.agentReports))
-                metric("MCP tokens", tokens(summary.mcpTokens), "server.rack", .cyan, reports(summary.mcpReports))
+                metric("Agent tokens", UsageSummary.compactTokens(summary.agentTokens), "cpu", .violet, reports(summary.agentReports))
+                    .help(tokenDetail(summary.agentTokens))
+                metric("MCP tokens", UsageSummary.compactTokens(summary.mcpTokens), "server.rack", .cyan, reports(summary.mcpReports))
+                    .help(tokenDetail(summary.mcpTokens))
             }
             Text("Token counts come from per-call reports. A dash means no report. Model activity outside RouteHub is excluded.")
                 .font(.system(size: 12)).foregroundStyle(.ink2)
@@ -171,8 +173,8 @@ struct UsageView: View {
                 number(stats.errors.formatted(), color: stats.errors > 0 ? .danger : .ink2)
                 number(stats.cacheHits.formatted())
                 number(duration(stats.average))
-                number(tokens(stats.agentTokens))
-                number(tokens(stats.mcpTokens))
+                number(UsageSummary.compactTokens(stats.agentTokens), detail: tokenDetail(stats.agentTokens))
+                number(UsageSummary.compactTokens(stats.mcpTokens), detail: tokenDetail(stats.mcpTokens))
             }.frame(height: 52)
         }.monospacedDigit()
     }
@@ -186,9 +188,9 @@ struct UsageView: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func number(_ value: String, color: Color = .ink1) -> some View {
+    private func number(_ value: String, color: Color = .ink1, detail: String? = nil) -> some View {
         Text(value).foregroundStyle(color).lineLimit(1).truncationMode(.middle)
-            .frame(maxWidth: .infinity, alignment: .trailing).help(value)
+            .frame(maxWidth: .infinity, alignment: .trailing).help(detail ?? value)
     }
 
     private func activity(_ events: [ToolActivity]) -> some View {
@@ -233,7 +235,10 @@ struct UsageView: View {
         count == 0 ? "No reports" : "Reported on \(count) \(count == 1 ? "call" : "calls")"
     }
 
-    private func tokens(_ count: Int?) -> String { count?.formatted() ?? "—" }
+    private func tokenDetail(_ count: Int?) -> String {
+        guard let count else { return "No reports" }
+        return count == 1 ? "1 token" : "\(count.formatted()) tokens"
+    }
 
     private func duration(_ value: Duration) -> String {
         if value < .milliseconds(1) { return "<1 ms" }
