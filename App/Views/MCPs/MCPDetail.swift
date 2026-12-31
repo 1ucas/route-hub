@@ -149,7 +149,8 @@ struct MCPDetail: View {
                 Badge(mcp.definition.isEnabled ? "\(count) of \(AgentDefinition.all.count) allowed" : "Paused",
                       tone: count > 0 ? .info : .neutral)
             }
-            HStack(spacing: 10) {
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: min(4, AgentDefinition.all.count))
+            LazyVGrid(columns: columns, spacing: 10) {
                 ForEach(AgentDefinition.all) { agent in
                     AgentAccessCard(agent: agent, mcp: mcp)
                 }
@@ -355,7 +356,8 @@ private struct AgentAccessCard: View {
         }
         .toggleStyle(HubToggleStyle(showsLabel: true))
         .accessibilityLabel("Allow \(agent.name) to use \(mcp.id)")
-        .padding(16)
+        .padding(.vertical, 16)
+        .padding(.horizontal, 12)
         .cardSurface(isHovered ? .cardHover : .card, border: isHovered ? .borderStrong : .borderSubtle)
         .onHover { isHovered = $0 }
         .help("Change access to \(mcp.id) for \(agent.name) only")
