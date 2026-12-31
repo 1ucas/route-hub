@@ -2,8 +2,7 @@
 
 <!-- The website shows the same ideas in docs/roadmap.html. Change both together. -->
 
-Planned for after the first version. Nothing here has code yet, and the first version has no
-hooks for it.
+Ideas for future versions, with no dates set.
 
 ## Catalog of approved MCPs
 
@@ -44,7 +43,7 @@ To decide: how long the numbers are kept, and how agents hand over the ones abou
 
 ## Import from agents
 
-Add the MCPs that Claude Code, Codex and OpenCode already have, instead of typing them again.
+Control Center can already migrate one direct MCP at a time. A batch review could handle several connections from Claude Code, Codex, OpenCode and Hermes together.
 
 - The user picks which ones to import.
 - Header and environment values go to the Keychain, never to RouteHub's config.

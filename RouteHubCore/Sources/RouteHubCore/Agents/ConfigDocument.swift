@@ -24,6 +24,7 @@ enum ConfigFormat: Sendable {
     /// JSON with comments and trailing commas.
     case jsonc
     case toml
+    case yaml
 
     /// A blank file is one without settings.
     func document(_ text: String) throws(ConfigDocumentError) -> any ConfigDocument {
@@ -32,12 +33,14 @@ enum ConfigFormat: Sendable {
         case .json: try JSONDocument(isBlank ? "{}\n" : text, allowsComments: false)
         case .jsonc: try JSONDocument(isBlank ? "{}\n" : text, allowsComments: true)
         case .toml: try TOMLDocument(isBlank ? "" : text)
+        case .yaml: try YAMLDocument(text)
         }
     }
 }
 
 enum ConfigDocumentError: Error, Equatable {
     case syntax(line: Int)
+    case unsupportedYAML(line: Int)
     /// Something other than an object is where the path goes through.
     case notAnObject(path: [String])
 }

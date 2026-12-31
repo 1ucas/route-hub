@@ -6,6 +6,7 @@ public enum ConnectorAgent: String, CaseIterable, Sendable {
     case claudeCode = "claude-code"
     case codex
     case opencode
+    case hermes
 
     public init?(arguments: [String]) throws {
         if arguments.isEmpty { return nil }
@@ -20,6 +21,7 @@ public enum ConnectorAgent: String, CaseIterable, Sendable {
         case .claudeCode: "cc.sock"
         case .codex: "cx.sock"
         case .opencode: "oc.sock"
+        case .hermes: "hm.sock"
         }
     }
 }

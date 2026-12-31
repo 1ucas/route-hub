@@ -419,6 +419,8 @@ struct AgentLogo: View {
             switch id {
             case "claude-code": logo(.Agents.claudeCode, background: Color(red: 0.961, green: 0.902, blue: 0.875))
             case "codex": logo(.Agents.codex, background: .white)
+            case "hermes":
+                Image(.Agents.hermes).resizable().scaledToFit().frame(width: size, height: size)
             case "opencode": logo(.Agents.opencode, background: Color(red: 0.075, green: 0.063, blue: 0.063))
             default:
                 Icon(.Icons.terminal, size: size * 0.53)

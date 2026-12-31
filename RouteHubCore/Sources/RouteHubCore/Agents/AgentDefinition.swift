@@ -31,6 +31,8 @@ public struct AgentDefinition: Identifiable, Sendable {
             return all.first { $0.agent == .claudeCode }
         case "opencodecli", "opencodemcpclient":
             return all.first { $0.agent == .opencode }
+        case "hermesagent", "hermescli", "hermesmcpclient":
+            return all.first { $0.agent == .hermes }
         default:
             return all.first { $0.id.replacing("-", with: "") == key }
         }
@@ -87,6 +89,17 @@ public struct AgentDefinition: Identifiable, Sendable {
                     .init("type", .string("local")),
                     .init("command", .array([.string(connector)] + arguments)),
                 ])
+            }),
+        AgentDefinition(
+            agent: .hermes,
+            name: "Hermes",
+            // Default profile. https://hermesagent.com/docs/user-guide/features/mcp
+            markers: [".hermes"],
+            configFiles: [".hermes/config.yaml"],
+            format: .yaml,
+            section: ["mcp_servers"],
+            makeEntry: { connector, arguments in
+                .object([.init("command", .string(connector)), .init("args", .array(arguments))])
             }),
     ]
 }

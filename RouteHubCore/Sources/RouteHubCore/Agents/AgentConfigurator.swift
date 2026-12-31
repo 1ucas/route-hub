@@ -33,12 +33,15 @@ public struct ConfigChange: Hashable, Sendable {
 
 public enum AgentConfigError: LocalizedError, Equatable {
     case invalid(file: String, line: Int)
+    case unsupportedYAML(file: String, line: Int)
     case notText(file: String)
     case notAnObject(file: String, key: String)
     case keepsChanging(file: String)
 
     public var errorDescription: String? {
         switch self {
+        case .unsupportedYAML(let file, let line):
+            "RouteHub can’t safely edit the YAML at line \(line) in \(file). Use a plain mapping for mcp_servers. Nothing was changed."
         case .invalid(let file, let line):
             "\(file) has a syntax error on line \(line). RouteHub did not change it. Fix it and try again."
         case .notText(let file): "\(file) is not a text file in UTF-8. RouteHub did not change it."
@@ -189,6 +192,7 @@ public struct AgentConfigurator: Sendable {
 
     private static func describe(_ error: ConfigDocumentError, _ file: URL) -> AgentConfigError {
         switch error {
+        case .unsupportedYAML(let line): .unsupportedYAML(file: file.lastPathComponent, line: line)
         case .syntax(let line): .invalid(file: file.lastPathComponent, line: line)
         case .notAnObject(let path):
             .notAnObject(

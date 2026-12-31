@@ -19,14 +19,17 @@ struct AgentAccessTests {
         // Even misleading or identical clientInfo names cannot override the connector.
         let first = try await test.connectAgent("Codex", as: agent.agent)
         let second = try await test.connectAgent("OpenCode", as: agent.agent)
-        let others = AgentDefinition.all.filter { $0.id != agent.id }
-        let other = try await test.connectAgent("Codex", as: others[0].agent)
-        let third = try await test.connectAgent("Codex", as: others[1].agent)
+        var others: [Agent] = []
+        for candidate in AgentDefinition.all where candidate.id != agent.id {
+            others.append(try await test.connectAgent("Codex", as: candidate.agent))
+        }
+        let peers = others
         let all = try await first.toolNames()
         let pid = try await first.call("work__pid").text
-        #expect(try await other.call("work__pid").text == pid)
+        for other in peers { #expect(try await other.call("work__pid").text == pid) }
         let answer = try await first.call("work__calls").text
-        let before = [first, second, other, third].map { $0.toolChanges.value }
+        let before = [first, second].map { $0.toolChanges.value }
+        let peerCounts = peers.map { $0.toolChanges.value }
 
         try await test.hub.setEnabled(false, for: agent, of: "work")
         try await waitUntilTrue("both sessions see the change") {
@@ -39,22 +42,21 @@ struct AgentAccessTests {
             #expect(try await blocked.call("work__echo", "secret").isError)
             #expect(try await blocked.call("personal__echo", "ok").text == "ok")
         }
-        #expect(try await test.status(of: "work").callCount == 3)
+        #expect(try await test.status(of: "work").callCount == peers.count + 2)
         #expect(try await test.status(of: "work").cacheHitCount == 0)
-        for allowed in [other, third] {
+        for allowed in peers {
             #expect(try await allowed.toolNames() == all)
             #expect(try await allowed.call("work__calls").text == answer)
         }
-        #expect(other.toolChanges.value == before[2])
-        #expect(third.toolChanges.value == before[3])
-        #expect(try await test.status(of: "work").cacheHitCount == 2)
+        #expect(peers.map { $0.toolChanges.value } == peerCounts)
+        #expect(try await test.status(of: "work").cacheHitCount == peers.count)
 
         let changes = first.toolChanges.value
         try await test.hub.setEnabled(false, for: "echo", of: "work")
         try await waitUntilTrue("agents with access see the tool change") {
-            other.toolChanges.value > before[2] && third.toolChanges.value > before[3]
+            zip(peers, peerCounts).allSatisfy { $0.toolChanges.value > $1 }
         }
-        #expect(try await other.call("work__echo").isError)
+        for other in peers { #expect(try await other.call("work__echo").isError) }
         #expect(first.toolChanges.value == changes)
         try await test.hub.setEnabled(true, for: agent, of: "work")
         try await waitUntilTrue("access is restored") { first.toolChanges.value > changes }
@@ -84,7 +86,7 @@ struct AgentAccessTests {
         let restarted = try await TestHub(home: test.home)
         let status = try await restarted.wait(for: "work", toBe: .connected)
         #expect(status.definition == definition)
-        for name in ["codex-mcp-client", "Claude Code", "OpenCode", "codex_cli"] {
+        for name in ["codex-mcp-client", "Claude Code", "OpenCode", "codex_cli", "Hermes Agent", "hermes"] {
             let legacy = try await restarted.connectAgent(name)
             #expect(try await legacy.toolNames().isEmpty)
             #expect(try await legacy.call("work__pid").isError)
