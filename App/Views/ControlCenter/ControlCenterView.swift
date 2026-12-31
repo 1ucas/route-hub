@@ -121,7 +121,7 @@ private struct Hero: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, 7)
                 Text(
-                    "Sign in to each MCP once. Every agent on this Mac then shares the same connection, through a hub that runs locally."
+                    "Sign in to each MCP once. Choose which agents can use it on the MCPs page. They share one connection on your Mac."
                 )
                 .font(.system(size: 13.5))
                 .lineSpacing(5)

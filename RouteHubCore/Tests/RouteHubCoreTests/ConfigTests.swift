@@ -82,7 +82,7 @@ struct ConfigTests {
                 id: "d",
                 connection: .command(executable: "npx", arguments: ["-y", "x"], environmentNames: ["TOKEN"]),
                 cacheLimits: ["read": .seconds(300), "list": .seconds(1)],
-                disabledTools: ["write", "delete"]),
+                disabledTools: ["write", "delete"], disabledAgents: ["opencode", "codex"]),
         ]
         let byID = Dictionary(uniqueKeysWithValues: definitions.map { ($0.id, $0) })
         try store.save(byID)
@@ -108,11 +108,13 @@ struct ConfigTests {
         let store = ConfigStore(url: home.paths.config)
         var definitions = try store.load()
         #expect(definitions["a"]?.disabledTools == [])
+        #expect(definitions["a"]?.disabledAgents == [])
         #expect(definitions["a"]?.cacheLimits == [:])
 
         func text() throws -> String { try String(contentsOf: home.paths.config, encoding: .utf8) }
         try store.save(definitions)
         #expect(try !text().contains("disabledTools"))
+        #expect(try !text().contains("disabledAgents"))
         #expect(try !text().contains("cacheSeconds"))
         definitions["a"]?.disabledTools = ["write"]
         try store.save(definitions)

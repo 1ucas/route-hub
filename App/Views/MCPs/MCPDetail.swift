@@ -6,6 +6,7 @@ struct MCPDetail: View {
     @Environment(AppModel.self) private var model
     let mcp: MCPStatus
 
+    @State private var showsAdvanced = false
     @State private var filter = ""
     @State private var showsOutput: Bool?
     @State private var showsCache = false
@@ -16,8 +17,8 @@ struct MCPDetail: View {
             header
             connection
             problem
-            if hasCache { cache }
-            tools
+            agentAccess
+            advanced
             if !mcp.errorOutput.isEmpty { output }
         }
         .sheet(isPresented: $isRemoving) {
@@ -73,7 +74,7 @@ struct MCPDetail: View {
             )
             .toggleStyle(HubToggleStyle())
             .padding(.leading, 6)
-            .help(mcp.definition.isEnabled ? "Turn off for every agent" : "Turn on for every agent")
+            .help(mcp.definition.isEnabled ? "Disconnect for every agent" : "Reconnect with saved agent settings")
         }
         .fixedSize()
     }
@@ -133,7 +134,73 @@ struct MCPDetail: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
         } else if mcp.state == .needsSignIn {
-            Text("Connect to sign in once, in the browser. Every agent then shares the connection.").noteStyle()
+            Text("Connect to sign in once, in the browser. Agents with access share the connection.").noteStyle()
+        }
+    }
+
+    // MARK: Agent access
+
+    private var agentAccess: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Agent access").font(.system(size: 15, weight: .semibold)).foregroundStyle(.ink0)
+                Spacer()
+                let count = AgentDefinition.all.count { mcp.definition.isEnabled(for: $0.id) }
+                Badge(mcp.definition.isEnabled ? "\(count) of \(AgentDefinition.all.count) allowed" : "Paused",
+                      tone: count > 0 ? .info : .neutral)
+            }
+            HStack(spacing: 10) {
+                ForEach(AgentDefinition.all) { agent in
+                    AgentAccessCard(agent: agent, mcp: mcp)
+                }
+            }
+            if !mcp.definition.isEnabled {
+                Text("This MCP is off. Your choices apply when you turn it back on.").noteStyle()
+            } else if model.agents.contains(where: { $0.state == .outdated }) {
+                HStack {
+                    Text("Review outdated connectors and restart those agents to apply access reliably.")
+                        .noteStyle()
+                    Button("Control Center") { model.section = .controlCenter }.buttonStyle(.link(.accent))
+                }
+            } else {
+                Text("Applies to agents using RouteHub. Direct connections stay separate.").noteStyle()
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private var advanced: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button { withAnimation(Theme.easeOut) { showsAdvanced.toggle() } } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .bold))
+                        .rotationEffect(.degrees(showsAdvanced ? 90 : 0))
+                        .foregroundStyle(.ink2)
+                    Text("Advanced").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.ink0)
+                    Text("Tools & cache").font(.system(size: 12.5)).foregroundStyle(.ink2)
+                    Spacer()
+                    if !mcp.tools.isEmpty {
+                        Text("\(mcp.enabledTools.count) of \(mcp.tools.count) tools on")
+                            .font(.system(size: 12)).foregroundStyle(.ink2)
+                    }
+                }
+                .padding(14)
+                .cardSurface(radius: Theme.Radius.medium)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(showsAdvanced ? "Expanded" : "Collapsed")
+            if showsAdvanced {
+                if !mcp.tools.isEmpty {
+                    Text("Tool switches and cache settings apply to every agent with access.").noteStyle()
+                }
+                if hasCache { cache }
+                tools
+                if mcp.tools.isEmpty, mcp.state != .connected, mcp.definition.isEnabled {
+                    Text("Tools appear when this MCP connects.").noteStyle()
+                }
+            }
         }
     }
 
@@ -267,6 +334,34 @@ struct MCPDetail: View {
     }
 }
 
+private struct AgentAccessCard: View {
+    @Environment(AppModel.self) private var model
+    let agent: AgentDefinition
+    let mcp: MCPStatus
+    @State private var isHovered = false
+
+    private var allowed: Bool { !mcp.definition.disabledAgents.contains(agent.id) }
+
+    var body: some View {
+        Toggle(isOn: Binding { allowed } set: { model.setEnabled($0, agent, of: mcp) }) {
+            AgentLogo(id: agent.id, size: 34)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(agent.name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.ink0)
+                Text(allowed ? "Allowed" : "No access")
+                    .font(.system(size: 12))
+                    .foregroundStyle(allowed ? .success : .ink2)
+            }
+            Spacer(minLength: 0)
+        }
+        .toggleStyle(HubToggleStyle(showsLabel: true))
+        .accessibilityLabel("Allow \(agent.name) to use \(mcp.id)")
+        .padding(16)
+        .cardSurface(isHovered ? .cardHover : .card, border: isHovered ? .borderStrong : .borderSubtle)
+        .onHover { isHovered = $0 }
+        .help("Change access to \(mcp.id) for \(agent.name) only")
+    }
+}
+
 private struct CachedAnswerRow: View {
     let answer: CachedAnswer
 
@@ -384,4 +479,3 @@ private struct CacheMenu: View {
         limit.formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .wide))
     }
 }
-

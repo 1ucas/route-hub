@@ -89,6 +89,9 @@ struct AgentConfiguratorTests {
         #expect(await !test.hub.matchesDirectEntry(item, definition: definition))
         try await vault.setSecrets(["Authorization":"A"], for: definition.id)
         #expect(await test.hub.matchesDirectEntry(item, definition: definition))
+        var blocked = definition
+        blocked.disabledAgents = [claude.id]
+        #expect(await !test.hub.matchesDirectEntry(item, definition: blocked))
         await test.hub.stop()
     }
 
@@ -117,6 +120,7 @@ struct AgentConfiguratorTests {
         let servers = try #require(object["mcpServers"] as? [String: [String: Any]])
         #expect(servers.keys.sorted() == ["other", "routehub"])
         #expect(servers["routehub"]?["type"] as? String == "stdio")
+        #expect(servers["routehub"]?["args"] as? [String] == ["--agent", "claude-code"])
         #expect(
             servers["routehub"]?["command"] as? String
                 == "/Applications/RouteHub.app/Contents/MacOS/routehub-connector")
@@ -147,6 +151,7 @@ struct AgentConfiguratorTests {
 
                 [mcp_servers.routehub]
                 command = "/Applications/RouteHub.app/Contents/MacOS/routehub-connector"
+                args = ["--agent", "codex"]
                 """)
         try configurator.apply(codex, isOn: false)
         #expect(try read(".codex/config.toml") == before)
@@ -184,7 +189,8 @@ struct AgentConfiguratorTests {
         #expect(configurator.status(of: codex).state == .on)
         #expect(
             try read(".codex/config.toml")
-                == toml.replacing("/Old/", with: "/Applications/").replacing("enabled = false\n", with: ""))
+                == toml.replacing("/Old/", with: "/Applications/").replacing("enabled = false\n", with: "")
+                    .replacing("command =", with: "args = [\"--agent\", \"codex\"]\ncommand ="))
 
         let json = """
             {"mcp": {"servers": {"routehub": {
@@ -206,7 +212,7 @@ struct AgentConfiguratorTests {
         try configurator.apply(codex, isOn: true)
         #expect(
             try read(".codex/config.toml")
-                == "[mcp_servers.routehub]\ncommand = \"/Applications/RouteHub.app/Contents/MacOS/routehub-connector\"\n")
+                == "[mcp_servers.routehub]\ncommand = \"/Applications/RouteHub.app/Contents/MacOS/routehub-connector\"\nargs = [\"--agent\", \"codex\"]\n")
     }
 
     @Test("OpenCode: comments survive, and the entry has its format")
@@ -232,7 +238,10 @@ struct AgentConfiguratorTests {
                 == .object([
                     .init("type", .string("local")),
                     .init(
-                        "command", .array([.string("/Applications/RouteHub.app/Contents/MacOS/routehub-connector")])),
+                        "command", .array([
+                            .string("/Applications/RouteHub.app/Contents/MacOS/routehub-connector"),
+                            .string("--agent"), .string("opencode")
+                        ])),
                 ]))
         #expect(after.text.contains("// shorter"))
         try configurator.apply(openCode, isOn: false)
@@ -296,7 +305,7 @@ struct AgentConfiguratorTests {
         try write(
             """
             {"mcp": {"servers": {"routehub": {"type": "local", "timeout": {"startup": 1},
-            "command": ["/Applications/RouteHub.app/Contents/MacOS/routehub-connector"]}}}}
+            "command": ["/Applications/RouteHub.app/Contents/MacOS/routehub-connector", "--agent", "opencode"]}}}}
             """, to: ".config/opencode/opencode.json")
         #expect(configurator.status(of: openCode).state == .on)
         let disabled = try read(".config/opencode/opencode.json")
@@ -319,6 +328,28 @@ struct AgentConfiguratorTests {
         for index in 0..<12 { try configurator.apply(claude, isOn: !index.isMultiple(of: 2)) }
         let kept = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         #expect(kept.count == AgentConfigurator.keptBackups)
+    }
+
+    @Test("Legacy and incorrect IDs are upgraded without changing other client settings")
+    func upgradeIDs() throws {
+        let command = configurator.connector
+        let cases = [
+            (claude, #"{"mcpServers":{"routehub":{"command":"\#(command)","args":[],"env":{"KEEP":"yes"}}}}"#),
+            (codex, "mcp_servers.routehub.command = '\(command)' # KEEP\n"),
+            (codex, "[mcp_servers.routehub]\ncommand = '\(command)'\nargs = ['--agent', 'opencode'] # KEEP\n"),
+            (codex, "mcp_servers = { routehub = { command = '\(command)', KEEP = true } }"),
+            (openCode, #"{"mcp":{"servers":{"routehub":{"command":["\#(command)"],"KEEP":true}}}}"#)
+        ]
+        for (agent, text) in cases {
+            let path = agent.configFiles[0]
+            try write(text, to: path)
+            #expect(configurator.status(of: agent).state == .outdated)
+            try configurator.apply(agent, isOn: true)
+            #expect(configurator.status(of: agent).state == .on)
+            #expect(try read(path).contains("KEEP"))
+            #expect(try read(path).contains("--agent"))
+            #expect(try configurator.change(agent, isOn: true) == nil)
+        }
     }
 
     @Test("A linked config stays linked, and keeps its permissions")

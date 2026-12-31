@@ -19,19 +19,27 @@ public struct MCPDefinition: Hashable, Identifiable, Sendable {
     /// For how long the answers of a tool are kept, by the name the MCP gave it. The others are
     /// not cached.
     public var cacheLimits: [String: Duration]
-    /// The tools that no agent gets, by the name the MCP gave them. The others are on, also the
-    /// ones the MCP adds later.
+    /// Stable agent IDs excluded from this connection. A missing list keeps previous behavior.
+    public var disabledAgents: Set<String>
+    /// Tool exclusions apply to all agents, independent of access to the MCP.
     public var disabledTools: Set<String>
+
+    /// Unrecognized manual clients keep the global settings.
+    public func isEnabled(for agentID: String?) -> Bool {
+        guard let agentID else { return isEnabled }
+        return isEnabled && !disabledAgents.contains(agentID)
+    }
 
     public init(
         id: String, isEnabled: Bool = true, connection: Connection, cacheLimits: [String: Duration] = [:],
-        disabledTools: Set<String> = []
+        disabledTools: Set<String> = [], disabledAgents: Set<String> = []
     ) {
         self.id = id
         self.isEnabled = isEnabled
         self.connection = connection
         self.cacheLimits = cacheLimits
         self.disabledTools = disabledTools
+        self.disabledAgents = disabledAgents
     }
 
     /// The names of the values this definition needs from the vault.

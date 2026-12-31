@@ -17,15 +17,8 @@ public struct AgentStatus: Identifiable, Hashable, Sendable {
     public let configFile: URL
     public var direct: [DirectMCP] = []
 
-    /// Whether the agent opened the connection, by the name it gives itself: `claude-code` and
-    /// “Claude Code” are the same.
     public func opened(_ connection: AgentConnection) -> Bool {
-        guard let name = connection.name else { return false }
-        return [id, self.name].contains { Self.letters($0) == Self.letters(name) }
-    }
-
-    private static func letters(_ name: String) -> String {
-        String(name.lowercased().filter { $0.isLetter || $0.isNumber })
+        connection.agentID == id
     }
 }
 
@@ -137,7 +130,9 @@ public struct AgentConfigurator: Sendable {
     /// Whether the entry starts this connector. Keys the user or the agent added do not matter,
     /// except one that turns the entry off.
     private func isCurrent(_ entry: ConfigValue, for agent: AgentDefinition) -> Bool {
-        entry["command"] == agent.entry(connector)["command"]
+        let expected = agent.entry(connector)
+        return entry["command"] == expected["command"]
+            && (expected["args"] == nil || entry["args"] == expected["args"])
             && !Self.offSwitches.contains { entry[$0.key] == $0.value }
     }
 
@@ -230,9 +225,14 @@ public struct AgentConfigurator: Sendable {
         guard let entry, let command = new["command"], startsConnector(entry) else {
             return try document.set(new, at: agent.entryPath)
         }
-        // The app moved, or someone turned the entry off. The rest stays: agents keep there what
+        // Update the executable and agent ID together. The rest stays: agents keep there what
         // the user allowed, such as the tools that run without asking.
-        try document.replace(command, at: agent.entryPath + ["command"])
+        if entry["command"] != command {
+            try document.replace(command, at: agent.entryPath + ["command"])
+        }
+        if let args = new["args"], entry["args"] != args {
+            try document.set(args, at: agent.entryPath + ["args"])
+        }
         for off in Self.offSwitches where entry[off.key] == off.value {
             try document.remove(at: agent.entryPath + [off.key])
         }

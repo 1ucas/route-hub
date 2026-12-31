@@ -1,5 +1,29 @@
 import Foundation
 
+/// Stable connector arguments. Each selects a local entry point on the same hub.
+/// Keep the filenames within the length of hub.sock, even with a long home path.
+public enum ConnectorAgent: String, CaseIterable, Sendable {
+    case claudeCode = "claude-code"
+    case codex
+    case opencode
+
+    public init?(arguments: [String]) throws {
+        if arguments.isEmpty { return nil }
+        guard arguments.count == 2, arguments[0] == "--agent",
+            let agent = Self(rawValue: arguments[1])
+        else { throw ConnectorError.invalidArguments }
+        self = agent
+    }
+
+    fileprivate var socketName: String {
+        switch self {
+        case .claudeCode: "cc.sock"
+        case .codex: "cx.sock"
+        case .opencode: "oc.sock"
+        }
+    }
+}
+
 /// Where RouteHub keeps its files. The home folder is injectable, so tests and development
 /// runs never touch the user's real data or agent configs.
 public struct HubPaths: Hashable, Sendable {
@@ -29,6 +53,11 @@ public struct HubPaths: Hashable, Sendable {
     }
     public var config: URL { data.appending(path: "config.json", directoryHint: .notDirectory) }
     public var socket: URL { data.appending(path: "hub.sock", directoryHint: .notDirectory) }
+    public func socket(for agent: ConnectorAgent?) -> URL {
+        guard let agent else { return socket }
+        return data.appending(path: agent.socketName, directoryHint: .notDirectory)
+    }
+
     public var lock: URL { data.appending(path: "hub.lock", directoryHint: .notDirectory) }
     public var backups: URL { data.appending(path: "backups", directoryHint: .isDirectory) }
 

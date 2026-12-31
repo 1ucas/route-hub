@@ -17,9 +17,11 @@
   <a href="ROADMAP.md">Roadmap</a>
 </p>
 
-RouteHub is a native macOS app that connects to your MCPs once and shares them with every coding
-agent on your Mac. No more signing in to the same MCP in each agent, and no more editing their
-configs by hand.
+RouteHub is a native macOS app that connects to each MCP once. Choose which MCPs Claude Code,
+Codex and OpenCode can use without signing in again or editing configs by hand.
+
+**On main** you can choose agents per MCP. The [0.1.0 download](https://github.com/1ucas/route-hub/releases/tag/v0.1.0)
+predates these controls. [Build from source](#build) to try them.
 
 ## Why
 
@@ -28,6 +30,7 @@ configs by hand.
 | **Sign in** | To every MCP, again in every agent | Once per MCP |
 | **Set up** | A different JSON or TOML file for each agent | One switch per agent. You see the change first, and a backup is kept |
 | **Connect** | Each session opens its own connections and starts its own local MCPs | Every session shares one connection to each MCP |
+| **Choose tools** | Manage each agent separately | Choose agents per MCP, then adjust individual tools under Advanced |
 | **Keep secrets** | Often in text files | In the Keychain, with a [signed build](#signing) |
 
 No paid plan, no account, no telemetry. It connects only to your MCPs and their sign-in servers.
@@ -92,10 +95,10 @@ Keep the path short. macOS limits the path of a socket to 103 bytes.
 
 - **Control Center** shows the agents, the hub and the MCPs, and has the switch of each agent. You
   see the change to the agent's config before it is made. Open sessions of the agent need a restart.
-- **MCPs** is where you add an MCP, sign in to it, edit it, see its tools, turn off the ones you
-  don't need, and choose which ones to [cache](#cache).
+- **MCPs** is where you add an MCP, sign in, and [choose which agents can use it](#agent-access).
+  Expand **Advanced** to manage tools and [cache](#cache) settings.
 
-Direct MCPs in each agent’s user config appear as pills below its card. Click a pill to migrate that connection or reuse a matching hub connection under another name. Review the account and enabled tools when choosing an existing connection. All agents using RouteHub can access its enabled tools.
+Direct MCPs in each agent’s user config appear as pills below its card. Click a pill to migrate that connection or reuse a matching hub connection under another name. Review the account and enabled tools when choosing an existing connection. New connections start with all three agents allowed. To reuse an existing connection, make sure it allows the agent you’re migrating.
 
 RouteHub checks that the hub can list tools before backing up the agent config and removing the selected direct entry. Uncheck the removal option to keep both routes. Project configs and entries with unsupported settings require manual setup.
 
@@ -105,14 +108,34 @@ RouteHub checks that the hub can list tools before backing up the agent config a
 
 ![The change to the config of Codex, shown before it is applied](screenshots/turn-on-agent.png)
 
-![The MCPs page, with the tools of one MCP, three of them off and four cached, and the answers in the cache](screenshots/mcps.png)
+### Agent access
+
+Select an MCP under **MCPs**. In **Agent access**, turn off OpenCode to hide that MCP from
+OpenCode while keeping it available to Claude Code and Codex. Each choice applies to all sessions
+of that agent. You can set it before connecting an agent in Control Center.
+
+![Linear allowed for Claude Code and Codex, with OpenCode switched off and Advanced collapsed](screenshots/mcps.png)
+
+- **The switch in the header** disconnects the MCP for everyone. Turning it back on restores your
+  agent choices. Switching off all three cards leaves the shared connection running.
+- **Open sessions** receive a tool list change notification. RouteHub also rejects calls to hidden
+  tools before looking in the cache, even if a client still shows an old list. Calls already sent
+  to the MCP can finish. Other agents keep the same connection, credentials and cached answers.
+- **Upgrading from 0.1.0** keeps your tool switches and cache durations. All three agents start
+  allowed. In Control Center, click **Review & update** for each outdated connector, review the
+  agent ID in the diff, apply the change and restart that agent. Later access changes take effect
+  without another config edit.
+- **Direct connections** bypass RouteHub. Remove or migrate an agent’s separate entry for the
+  same MCP if you want these switches to cover all of its calls.
 
 ### Tool switches
 
-Every tool an agent gets takes space in its context. On the MCPs page, each tool has a switch, so
-that agents load only the ones you need. The switch of the MCP itself turns off all of its tools.
+Expand **Advanced** on the MCP page to search tools, turn individual tools off or change their
+cache durations. The section starts closed each time you open an MCP.
 
-- **A switch is for every agent.** A tool that is off is not in the list agents get, and a call to it
+![Advanced expanded with shared tool switches, read-only labels and cache durations](screenshots/advanced.png)
+
+- **A tool switch applies to every agent with access.** A tool that is off is not in the list agents get, and a call to it
   is refused with an error that says you turned it off.
 - **Open sessions are told** that the list changed, and the MCP stays connected.
 - **Tools are on until you turn them off**, also the ones an MCP adds later.
@@ -124,7 +147,7 @@ Agents often ask for the same thing again. With the cache on for a tool, a repea
 answer RouteHub already has, without asking the MCP. A call is repeated when the tool and its
 arguments are the same, whichever agent makes it.
 
-On the MCPs page, open the **Cache** menu of a tool and choose 1 minute, 5 minutes, 1 hour or 1 day.
+Under **MCPs → Advanced**, open the **Cache** menu of a tool and choose 1 minute, 5 minutes, 1 hour or 1 day.
 It is off until you do. The page then shows the answers in the cache, and **Clear** forgets them.
 
 - **Choose tools that only read.** When a cached tool changes something, a repeated call does not run
@@ -175,7 +198,13 @@ arguments. Many agents write it like this:
 }
 ```
 
-The agent then has every tool that is on in RouteHub.
+Without an explicit ID, RouteHub tries to recognize the MCP client name and then its display
+title. Unrecognized clients keep access to globally enabled MCPs and tools. For a manual entry
+that should follow one of the three switches, pass `--agent` and `claude-code`, `codex` or
+`opencode` as two arguments. An invalid argument stops the connector.
+
+These switches manage tool availability for cooperating clients. They do not authenticate local
+processes. Software running as your Mac user can choose a different connector ID.
 
 ## How it works
 
@@ -187,7 +216,9 @@ agent ──stdio──▶ routehub-connector ──Unix socket──▶ RouteHu
   HTTP port.
 - **The connector** is the MCP that agents start. It copies bytes between its stdio and the socket,
   and opens the app in the background if it is closed.
-- **Each agent gets an MCP server of its own**, and all of them share one connection to each MCP.
+- **Each session gets an MCP server of its own.** The connector ID selects a local socket, so
+  changing a client’s display name cannot change its access. All sessions share one upstream
+  connection and sign-in per MCP, including a single child process for a local MCP.
 - **Tools** appear as `<mcp>__<tool>`, such as `linear__list_issues`. Only tools are relayed: not
   resources, prompts, elicitation or progress.
 - **An MCP that is down** does not affect the others. The app tries again after 1 second, then
@@ -211,7 +242,7 @@ The only direct dependency is the official
 
 ### Adding an agent
 
-Add an entry to `AgentDefinition.all` in
+Give the agent a stable ID and socket in `ConnectorAgent` in `RouteHubIPC/HubPaths.swift`. Add an entry to `AgentDefinition.all` in
 `RouteHubCore/Sources/RouteHubCore/Agents/AgentDefinition.swift`: where its config is, the keys that
 lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSONC or TOML config.
 
@@ -219,9 +250,9 @@ lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSO
 
 | Where | What |
 | --- | --- |
-| `~/.routehub/config.json` | Your MCPs: URLs, commands, the names of headers and variables, and which tools are off or cached. Never a secret value |
+| `~/.routehub/config.json` | Your MCPs: URLs, commands, the names of headers and variables, excluded agent IDs in `disabledAgents`, and which tools are off or cached. Never a secret value |
 | `~/.routehub/backups/` | The last 10 versions of each agent config, from before each change |
-| `~/.routehub/hub.sock`, `hub.lock` | The socket agents connect to, and the lock that keeps a second copy of the app out |
+| `~/.routehub/{cc,cx,oc,hub}.sock`, `hub.lock` | Sockets for Claude Code, Codex, OpenCode and manual clients, and the lock that keeps a second copy of the app out |
 | Keychain | OAuth tokens, header values and environment values |
 | `~/.claude.json` | One entry, `mcpServers.routehub`, when Claude Code is on |
 | `~/.codex/config.toml` | One entry, `[mcp_servers.routehub]`, when Codex is on |

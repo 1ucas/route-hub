@@ -88,8 +88,16 @@ public struct MCPStatus: Identifiable, Hashable, Sendable {
 public struct AgentConnection: Identifiable, Hashable, Sendable {
     public let id: UUID
     /// What the agent calls itself. Nil until it says so.
-    public var name: String?
+    public internal(set) var name: String?
     public let connectedAt: Date
+    public internal(set) var agentID: String?
+
+    init(id: UUID, name: String?, connectedAt: Date, agentID: String? = nil) {
+        self.id = id
+        self.name = name
+        self.connectedAt = connectedAt
+        self.agentID = agentID ?? name.flatMap { AgentDefinition.matching($0)?.id }
+    }
 }
 
 public struct HubStatus: Hashable, Sendable {

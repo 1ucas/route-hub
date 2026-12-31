@@ -334,7 +334,7 @@ private struct AgentNode: View {
         switch agent.state {
         case .on: "See what turning it off changes"
         case .off: "See what turning it on changes"
-        case .outdated: "Its config does not start this copy of RouteHub"
+        case .outdated: "Review the connector path and agent ID"
         case .notInstalled, .unreadable: agent.config ?? ""
         case nil: "Set up by hand"
         }

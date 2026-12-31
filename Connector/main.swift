@@ -8,10 +8,11 @@ import RouteHubIPC
 signal(SIGPIPE, SIG_IGN)
 
 let paths = HubPaths.current()
-let connector = Connector(socket: paths.socket) {
-    try Connector.openContainingApp(of: Bundle.main.executableURL!, paths: paths)
-}
 do {
+    let agent = try ConnectorAgent(arguments: Array(CommandLine.arguments.dropFirst()))
+    let connector = Connector(socket: paths.socket(for: agent)) {
+        try Connector.openContainingApp(of: Bundle.main.executableURL!, paths: paths)
+    }
     try connector.run()
 } catch {
     FileHandle.standardError.write(Data("routehub-connector: \(error.localizedDescription)\n".utf8))

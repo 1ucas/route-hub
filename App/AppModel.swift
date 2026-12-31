@@ -129,6 +129,12 @@ final class AppModel {
         perform("“\(mcp.id)” could not be changed") { try await $0.setEnabled(isEnabled, for: mcp.id) }
     }
 
+    func setEnabled(_ isEnabled: Bool, _ agent: AgentDefinition, of mcp: MCPStatus) {
+        perform("Access to “\(mcp.id)” for \(agent.name) could not be changed") {
+            try await $0.setEnabled(isEnabled, for: agent, of: mcp.id)
+        }
+    }
+
     func setEnabled(_ isEnabled: Bool, _ tool: ToolSummary, of mcp: MCPStatus) {
         perform("“\(tool.name)” could not be turned \(isEnabled ? "on" : "off")") {
             try await $0.setEnabled(isEnabled, for: tool.name, of: mcp.id)
@@ -231,6 +237,9 @@ final class AppModel {
             throw DirectMCP.Problem("This build stores credentials only until quit. Keep the direct entry or use a Keychain-enabled build.")
         }
         let target = existing ?? MCPDefinition(id: id, connection: settings.connection)
+        guard target.isEnabled(for: item.agentID) else {
+            throw DirectMCP.Problem("Turn on “\(id)” for \(item.agentName) in MCPs before migrating.")
+        }
         if existing == nil {
             try await hub.add(target, secrets: settings.secrets)
         }

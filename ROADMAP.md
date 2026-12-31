@@ -60,7 +60,7 @@ To decide:
 
 ## Tool switches per agent
 
-Turn a tool on or off for one agent. Today a switch is for all of them.
+RouteHub already lets you choose agents for a whole MCP. A future option could let you share
+a tool like issue search with everyone while reserving issue creation for one agent.
 
-To decide: how to tell agents apart. The name an agent gives itself is enough for convenience, not
-for protection.
+An open question is how to show per-agent exceptions alongside the shared switches in Advanced.

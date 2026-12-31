@@ -1,9 +1,11 @@
 import Foundation
+import RouteHubIPC
 
 /// An agent that can use the hub, described by data: where its MCP config is and what an entry
-/// looks like there. To support another agent with a JSON or TOML config, add it to ``all``.
+/// looks like there. Each supported connector ID has one entry in ``all``.
 public struct AgentDefinition: Identifiable, Sendable {
-    public let id: String
+    let agent: ConnectorAgent
+    public var id: String { agent.rawValue }
     public let name: String
     /// Files or folders, relative to the home folder, that show the agent is installed.
     let markers: [String]
@@ -13,7 +15,26 @@ public struct AgentDefinition: Identifiable, Sendable {
     /// The keys that lead to the object with one entry per MCP.
     let section: [String]
     /// The entry that makes the agent start the connector at the given path.
-    let entry: @Sendable (_ connector: String) -> ConfigValue
+    let makeEntry: @Sendable (_ connector: String, _ arguments: [ConfigValue]) -> ConfigValue
+
+    func entry(_ connector: String) -> ConfigValue {
+        makeEntry(connector, [.string("--agent"), .string(id)])
+    }
+
+    /// For old and hand-written entries only. Prefer the protocol name over the display title.
+    static func matching(_ name: String) -> AgentDefinition? {
+        let key = String(name.lowercased().filter { $0.isLetter || $0.isNumber })
+        switch key {
+        case "codexcli", "codexmcpclient", "codexdesktop", "codexappserver":
+            return all.first { $0.agent == .codex }
+        case "claudecodecli", "claudecodemcpclient":
+            return all.first { $0.agent == .claudeCode }
+        case "opencodecli", "opencodemcpclient":
+            return all.first { $0.agent == .opencode }
+        default:
+            return all.first { $0.id.replacing("-", with: "") == key }
+        }
+    }
 
     /// The name of the hub in the configs. Other tools have entries of their own.
     static let entryName = "routehub"
@@ -22,7 +43,7 @@ public struct AgentDefinition: Identifiable, Sendable {
 
     public static let all = [
         AgentDefinition(
-            id: "claude-code",
+            agent: .claudeCode,
             name: "Claude Code",
             // User scope: `mcpServers` at the top level of ~/.claude.json, which also holds the
             // state of Claude Code. An entry has `type`, `command`, `args` and `env`.
@@ -31,16 +52,16 @@ public struct AgentDefinition: Identifiable, Sendable {
             configFiles: [".claude.json"],
             format: .json,
             section: ["mcpServers"],
-            entry: { connector in
+            makeEntry: { connector, arguments in
                 .object([
                     .init("type", .string("stdio")),
                     .init("command", .string(connector)),
-                    .init("args", .array([])),
+                    .init("args", .array(arguments)),
                     .init("env", .object([])),
                 ])
             }),
         AgentDefinition(
-            id: "codex",
+            agent: .codex,
             name: "Codex",
             // `[mcp_servers.<name>]`, where only `command` is required. The CLI, the IDE extension
             // and the ChatGPT app share the file.
@@ -49,9 +70,11 @@ public struct AgentDefinition: Identifiable, Sendable {
             configFiles: [".codex/config.toml"],
             format: .toml,
             section: ["mcp_servers"],
-            entry: { connector in .object([.init("command", .string(connector))]) }),
+            makeEntry: { connector, arguments in
+                .object([.init("command", .string(connector)), .init("args", .array(arguments))])
+            }),
         AgentDefinition(
-            id: "opencode",
+            agent: .opencode,
             name: "OpenCode",
             // `mcp.servers.<name>`, with the command and its arguments in one array. JSON or JSONC.
             // https://opencode.ai/docs/mcp-servers and /docs/config (verified 2026-12-22)
@@ -59,10 +82,10 @@ public struct AgentDefinition: Identifiable, Sendable {
             configFiles: [".config/opencode/opencode.json", ".config/opencode/opencode.jsonc"],
             format: .jsonc,
             section: ["mcp", "servers"],
-            entry: { connector in
+            makeEntry: { connector, arguments in
                 .object([
                     .init("type", .string("local")),
-                    .init("command", .array([.string(connector)])),
+                    .init("command", .array([.string(connector)] + arguments)),
                 ])
             }),
     ]

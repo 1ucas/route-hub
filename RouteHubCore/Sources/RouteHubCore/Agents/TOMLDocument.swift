@@ -61,6 +61,21 @@ struct TOMLDocument: ConfigDocument {
             case .table, .arrayTable: break
             }
         }
+        // Add a missing sibling (e.g. connector args) beside an existing key, preserving the
+        // table's spelling, nested tables, comments and any approval settings.
+        if let sibling = statements.first(where: {
+            if case .pair = $0.kind { $0.path.dropLast() == path.dropLast() } else { false }
+        }), case .array = value {
+            let parent = statements.last { statement in
+                guard statement.range.lowerBound < sibling.range.lowerBound else { return false }
+                if case .table = statement.kind { return true }
+                return false
+            }
+            let relative = path.dropFirst(parent?.path.count ?? 0)
+            let line = "\(Self.key(relative)) = \(value.toml)" + newline
+            bytes.insert(contentsOf: line.utf8, at: lineStart(sibling.range.lowerBound))
+            return try reparse()
+        }
         guard case .object(let members) = value else { return }
         let lines =
             ["[\(Self.key(path[...]))]"] + members.map { "\(Self.key([$0.key])) = \($0.value.toml)" }

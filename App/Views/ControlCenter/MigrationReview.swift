@@ -58,7 +58,7 @@ struct MigrationReview: View {
                 }
                 if item.enablesAgent {
                     Text(
-                        "This also turns on RouteHub in \(item.agentName), giving it access to the hub’s enabled tools."
+                        "This also turns on RouteHub in \(item.agentName), giving it access to the tools allowed for this agent."
                     )
                 }
                 if !otherAgents.isEmpty {

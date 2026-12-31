@@ -68,54 +68,64 @@ public enum UnixSocket {
 /// A lock file, held for as long as the listener lives, decides which process owns the
 /// socket. So a socket file left by a crash is safe to replace, and a second copy of the app
 /// cannot take over the socket of the first.
-public final class UnixSocketListener: Sendable {
-    private let url: URL
-    private let source: any DispatchSourceRead
-    private let closed = DispatchSemaphore(value: 0)
+public final class UnixSocketListener {
+    private var lock: Int32
+    private var sources: [URL: any DispatchSourceRead] = [:]
+    private let closed = DispatchGroup()
 
     public init(
-        socket url: URL, lock lockURL: URL, onConnection: @escaping @Sendable (Int32) -> Void
+        paths: HubPaths, onConnection: @escaping @Sendable (Int32, ConnectorAgent?) -> Void
     ) throws {
-        let lock = open(lockURL.path(percentEncoded: false), O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        let lock = open(paths.lock.path(percentEncoded: false), O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         guard lock >= 0 else { throw UnixSocketError.system(operation: "open lock", code: errno) }
         guard flock(lock, LOCK_EX | LOCK_NB) == 0 else {
             close(lock)
             throw UnixSocketError.alreadyRunning
         }
-        let listening: Int32
+        self.lock = lock
         do {
-            listening = try Self.listen(on: url)
+            // Keep hub.sock for manual entries and older configs. The MCP relay stays byte-for-byte
+            // transparent, even for clients that provide no identifying information.
+            try listen(on: paths.socket) { onConnection($0, nil) }
+            for agent in ConnectorAgent.allCases {
+                try listen(on: paths.socket(for: agent)) { onConnection($0, agent) }
+            }
         } catch {
-            close(lock)
+            stop()
             throw error
         }
-        self.url = url
+    }
 
+    private func listen(on url: URL, acceptConnection: @escaping @Sendable (Int32) -> Void) throws {
+        let listening = try Self.listen(on: url)
         let source = DispatchSource.makeReadSource(
             fileDescriptor: listening, queue: DispatchQueue(label: "routehub.listener"))
         source.setEventHandler {
             let connection = accept(listening, nil, nil)
             guard connection >= 0 else { return }
             _ = fcntl(connection, F_SETFD, FD_CLOEXEC)
-            onConnection(connection)
+            acceptConnection(connection)
         }
+        closed.enter()
         source.setCancelHandler { [closed] in
             close(listening)
-            // Closing releases the lock, so it goes last.
-            close(lock)
-            closed.signal()
+            closed.leave()
         }
         source.activate()
-        self.source = source
+        sources[url] = source
     }
 
     /// Stops accepting connections, removes the socket file, and releases the lock before it
     /// returns.
     public func stop() {
-        guard !source.isCancelled else { return }
-        unlink(url.path(percentEncoded: false))
-        source.cancel()
+        guard lock >= 0 else { return }
+        for (url, source) in sources {
+            unlink(url.path(percentEncoded: false))
+            source.cancel()
+        }
         closed.wait()
+        close(lock)
+        lock = -1
     }
 
     deinit { stop() }

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import MCP
 import RouteHubIPC
@@ -52,7 +53,7 @@ public final class Hub {
                     ?? MCPStatus(
                         definition: definition, state: .off, problem: nil, isSigningIn: false,
                         tools: [], callCount: 0, errorOutput: [])
-                // The choices about single tools change without a new connection.
+                // Access, tool switches and cache limits change without a new connection.
                 status.definition = definition
                 status.cacheHitCount = cache.hitCount(of: definition.id)
                 status.callCount += status.cacheHitCount
@@ -73,9 +74,12 @@ public final class Hub {
             try paths.createDataDirectory()
             definitions = try store.load()
             // Fails when another copy of the app is running, before anything is connected.
-            listener = try UnixSocketListener(socket: paths.socket, lock: paths.lock) {
-                [weak self] descriptor in
-                Task { await self?.accept(descriptor) }
+            listener = try UnixSocketListener(paths: paths) { [weak self] descriptor, agent in
+                guard let self else {
+                    close(descriptor)
+                    return
+                }
+                Task { await self.accept(descriptor, agent: agent) }
             }
             state = .running
             for definition in definitions.values where definition.isEnabled { connect(definition) }
@@ -165,7 +169,7 @@ public final class Hub {
     /// OAuth account identity is unavailable from an agent config. Require an explicit choice.
     public func matchesDirectEntry(_ item: DirectMCP, definition: MCPDefinition) async -> Bool {
         guard let settings = try? item.settings(), definition.disabledTools.isEmpty,
-            definition.isEnabled else { return false }
+            definition.isEnabled(for: item.agentID) else { return false }
         switch (settings.connection, definition.connection) {
         case (.command(let exe, let args, _), .command(let other, let otherArgs, _)):
             guard exe == other, args == otherArgs else { return false }
@@ -191,6 +195,23 @@ public final class Hub {
         upstreams[id]?.start(signingIn: true)
     }
 
+    /// Change routing only. Other agents keep their process, sign-in and cached answers.
+    public func setEnabled(_ isEnabled: Bool, for agent: AgentDefinition, of id: String) throws {
+        try requireRunning()
+        guard var definition = definitions[id], definition.disabledAgents.contains(agent.id) == isEnabled
+        else { return }
+        if isEnabled {
+            definition.disabledAgents.remove(agent.id)
+        } else {
+            definition.disabledAgents.insert(agent.id)
+        }
+        try save { $0[id] = definition }
+        publish()
+        for session in sessions.values where session.connection.agentID == agent.id {
+            session.notifyToolsChanged()
+        }
+    }
+
     /// Turns a tool on or off, for every agent. Its time limit in the cache stays for when it is
     /// on again.
     public func setEnabled(_ isEnabled: Bool, for tool: String, of id: String) throws {
@@ -206,7 +227,7 @@ public final class Hub {
         // Nobody can ask for its answers now, and they would be old later.
         if !isEnabled { cache.clear(id, tool: tool) }
         publish()
-        toolsDidChange()
+        toolsDidChange(in: id)
     }
 
     /// Sets for how long the answers of a tool are kept. Nil turns the cache off for the tool.
@@ -220,7 +241,7 @@ public final class Hub {
         cache.clear(id, tool: tool)
         publish()
         // The description says it.
-        toolsDidChange()
+        toolsDidChange(in: id)
     }
 
     /// Forgets the answers kept for an MCP.
@@ -243,7 +264,7 @@ public final class Hub {
         let upstream = Upstream(
             definition: definition, environment: environment,
             onChange: { [weak self] in self?.publish() },
-            onToolsChange: { [weak self] in self?.toolsDidChange() })
+            onToolsChange: { [weak self] in self?.toolsDidChange(in: definition.id) })
         upstreams[definition.id] = upstream
         upstream.start()
     }
@@ -262,8 +283,10 @@ public final class Hub {
 
     // MARK: - Agents
 
-    private func accept(_ descriptor: Int32) async {
-        let session = await AgentSession(descriptor: descriptor, hub: self)
+    private func accept(_ descriptor: Int32, agent: ConnectorAgent?) async {
+        let definition = AgentDefinition.all.first { $0.agent == agent }
+        let session = await AgentSession(descriptor: descriptor, hub: self, agent: definition)
+        guard state == .running else { close(descriptor); return }
         sessions[session.connection.id] = session
         publish()
         await session.run()
@@ -271,20 +294,22 @@ public final class Hub {
         publish()
     }
 
-    func identify(_ session: UUID, as name: String) {
-        guard let session = sessions[session], session.connection.name != name else { return }
-        session.identify(as: name)
+    func identify(_ session: UUID, as client: Implementation) {
+        guard let session = sessions[session], session.connection.name == nil else { return }
+        session.identify(as: client)
         publish()
     }
 
     /// The tools that are on, of every MCP that is on, prefixed.
-    func listTools() async -> [Tool] {
-        await settle { _ in true }
-        return upstreams.values.sorted { $0.definition.id < $1.definition.id }.flatMap { upstream in
-            let definition = definitions[upstream.definition.id]
-            return upstream.tools.filter { definition?.disabledTools.contains($0.name) != true }.map { tool in
+    func listTools(session: UUID) async -> [Tool] {
+        guard let connection = sessions[session]?.connection else { return [] }
+        await settle { definitions[$0.definition.id]?.isEnabled(for: connection.agentID) == true }
+        return upstreams.values.sorted { $0.definition.id < $1.definition.id }.flatMap { upstream -> [Tool] in
+            guard let definition = definitions[upstream.definition.id],
+                definition.isEnabled(for: connection.agentID) else { return [] }
+            return upstream.tools.filter { !definition.disabledTools.contains($0.name) }.map { tool in
                 var tool = tool
-                if let limit = definition?.cacheLimits[tool.name] {
+                if let limit = definition.cacheLimits[tool.name] {
                     tool.description = Self.description(tool.description, cachedFor: limit)
                 }
                 tool.name = ToolName.qualified(tool.name, in: upstream.definition.id)
@@ -316,19 +341,28 @@ public final class Hub {
         }
     }
 
-    func callTool(_ name: String, arguments: [String: Value]?) async throws -> CallTool.Result {
+    func callTool(_ name: String, arguments: [String: Value]?, session: UUID) async throws -> CallTool.Result {
         guard let (id, tool) = ToolName.split(name), let upstream = upstreams[id] else {
             throw MCPError.invalidParams("Unknown tool “\(name)”. No MCP in RouteHub matches its prefix.")
         }
-        await settle { $0 === upstream }
+        guard let connection = sessions[session]?.connection else {
+            return .failure("The RouteHub session has ended.")
+        }
+        // Settings can change while waiting for initial discovery. Check again before cache
+        // lookup or dispatch, and never call a replaced upstream.
+        await settle { $0 === upstream && definitions[id]?.isEnabled(for: connection.agentID) == true }
+        guard upstreams[id] === upstream, let definition = definitions[id],
+            definition.isEnabled(for: connection.agentID) else {
+            return .failure("The MCP “\(id)” is unavailable to this agent in RouteHub. The tool was not called.")
+        }
         // An agent can still have the list from before. The call reaches neither the cache nor the
         // MCP, so it clears no answers.
-        guard definitions[id]?.disabledTools.contains(tool) != true else {
+        guard !definition.disabledTools.contains(tool) else {
             return .failure(
                 "The user turned off the tool “\(tool)” of the MCP “\(id)” in RouteHub, so it was not called. "
                     + "If you need it, ask the user to turn it on in RouteHub.")
         }
-        guard let limit = definitions[id]?.cacheLimits[tool] else {
+        guard let limit = definition.cacheLimits[tool] else {
             // It may have changed what the kept answers say, also when it failed. An agent has to
             // see its own changes.
             defer { if !upstream.isReadOnly(tool) { cache.clear(id, because: tool) } }
@@ -340,8 +374,13 @@ public final class Hub {
         }
     }
 
-    private func toolsDidChange() {
-        for session in sessions.values { session.notifyToolsChanged() }
+    /// A connection replacement or removal can affect previously visible tools, so broadcast
+    /// those changes. For a live MCP, only notify sessions that can see its tools.
+    private func toolsDidChange(in id: String? = nil) {
+        for session in sessions.values {
+            if let id, definitions[id]?.isEnabled(for: session.connection.agentID) != true { continue }
+            session.notifyToolsChanged()
+        }
     }
 
     // MARK: - Status
