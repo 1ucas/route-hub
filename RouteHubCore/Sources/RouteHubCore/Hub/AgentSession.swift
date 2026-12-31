@@ -31,7 +31,9 @@ final class AgentSession {
         }
         await server.setHandler(for: CallTool.self) { [weak hub] parameters, _ in
             guard let hub else { throw MCPError.internalError("RouteHub is quitting.") }
-            return try await hub.callTool(parameters.name, arguments: parameters.arguments, session: connection.id)
+            return try await hub.callTool(
+                parameters.name, arguments: parameters.arguments, session: connection.id,
+                agentTokens: ToolActivity.tokens(parameters.meta))
         }
     }
 

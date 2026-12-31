@@ -126,7 +126,7 @@
         <ul class="ideas">
           <li><a href="#setup">Connection setup</a></li>
           <li><a href="#profiles">Profiles and accounts</a></li>
-          <li><a href="#context">Usage and context</a></li>
+          <li><a href="#context">Usage and discovery</a></li>
           <li><a href="#access">Access controls</a></li>
           <li><a href="#diagnostics">Testing and recovery</a></li>
           <li><a href="#shortcuts">Shortcuts and sharing</a></li>
@@ -203,28 +203,15 @@
     </section>
 
     <section class="wrap ruled idea" id="context" aria-labelledby="context-title">
-      <h2 id="context-title">Usage and context</h2>
+      <h2 id="context-title">Usage and discovery</h2>
       <div>
-        <p class="lead">Track calls on this Mac and see how much context tools use.</p>
+        <p class="lead">See which tools agents use and how they discover them.</p>
         <ul>
-          <li><strong>Context budget</strong> — Estimate how many tokens tool definitions take per MCP and agent. Flag clients that load tools on demand and preview savings before hiding unused or overlapping tools.</li>
           <li><strong>Dynamic tool discovery</strong> — Let agents search, inspect and call tools on demand through RouteHub. Enforce the same permissions and compare latency and token use with native discovery.</li>
-          <li><strong>Local activity timeline</strong> — Show the time, agent, MCP, tool and outcome of recent calls on this Mac. Leave out arguments and results and let users clear the history.</li>
         </ul>
 
-        <h3 id="usage">Usage</h3>
-        <p>See how your connections are doing: calls, errors and response times for each MCP, and later tokens for each model endpoint.</p>
-        <ul>
-          <li>Numbers only, never the content of a call, a prompt or an answer.</li>
-          <li>They're kept on your Mac. RouteHub still sends nothing about its use to anyone.</li>
-        </ul>
-        <div class="open">
-          <strong>Still to decide</strong>
-          <ul>
-            <li>How long are the numbers kept?</li>
-            <li>How do agents hand over the numbers about models?</li>
-          </ul>
-        </div>
+        <h3 id="usage">Usage &amp; Activity (in development)</h3>
+        <p>Compare calls, errors, cache hits, response times and reported token counts by agent, MCP or tool. Inspect individual calls in a local timeline and clear history at any time. Keep arguments and results out of the history.</p>
       </div>
     </section>
 
@@ -257,9 +244,7 @@
         <p class="lead">Check a connection and fix problems without starting an agent.</p>
         <ul>
           <li><strong>MCP Playground</strong> — Build an input form from a tool’s schema, run a test and inspect the result and timing. Confirm calls that could change data.</li>
-          <li><strong>Connection Doctor</strong> — Check configuration, sign-in and tool listing in sequence. Show the failed step and a suggested fix.</li>
-          <li><strong>Connection health</strong> — Show the last successful connection, response time and any sign-in needed beside each MCP.</li>
-          <li><strong>Automatic reconnect</strong> — Retry disconnected MCPs after sleep or network changes, spacing out attempts and prompting when a new sign-in is needed.</li>
+          <li><strong>Connection Health</strong> — Show the last successful connection, latency and sign-in status. Run diagnostics to find and fix configuration, sign-in or tool discovery problems. After sleep or network changes, retry disconnected MCPs with increasing delays and prompt for sign-in when needed.</li>
           <li><strong>Duplicate detection</strong> — Flag direct connections that overlap with hub routes and compare accounts and settings before suggesting migration.</li>
           <li><strong>Restore backups</strong> — Preview the difference between an agent’s current config and a saved backup before restoring it.</li>
         </ul>

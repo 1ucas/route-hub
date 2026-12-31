@@ -55,7 +55,7 @@ private struct TopBarPages: View {
         @Bindable var model = model
         // Settings is not one of them, so none is selected there.
         SegmentedPicker(
-            label: "Page", options: [(.controlCenter, "Control Center"), (.mcps, "MCPs")],
+            label: "Page", options: [(.controlCenter, "Control Center"), (.mcps, "MCPs"), (.usage, "Usage & Activity")],
             selection: $model.section)
     }
 }

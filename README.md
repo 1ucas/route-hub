@@ -247,6 +247,32 @@ that should follow one of the five switches, pass `--agent` and `claude-code`, `
 These switches manage tool availability for cooperating clients. They do not authenticate local
 processes. Software running as your Mac user can choose a different connector ID.
 
+### Usage & Activity (in development)
+
+Open **Usage & Activity** with ⌘3. Filter by agent or MCP, then group **Usage** by MCP, agent
+or tool. Each completed attempt counts once, including blocked and cancelled calls. Only failures
+count toward the error rate. Durations include time spent waiting for discovery and cache hits.
+
+**Activity** lists the newest calls first. Filter by outcome to isolate cache hits, errors,
+blocked calls or cancellations. A cyan **Cache hit** means RouteHub reused an answer or shared
+an identical call already in progress.
+The trash button clears all history across both views, including calls hidden by filters. It leaves
+cached answers and the counters on the MCP page intact.
+
+![Usage grouped by MCP with sample calls](screenshots/usage.jpg)
+
+![Activity timeline with sample calls](screenshots/activity.jpg)
+
+**Token counts** are optional per-call reports. Agent tokens come from the tool request and MCP
+tokens from the result. A reused or shared response adds no extra MCP tokens. Each total covers
+only calls with reports. A dash means unavailable. RouteHub cannot see the agent’s full conversation
+or count tokens sent directly to a model provider.
+
+For clients and servers that report usage, RouteHub reads integer counts in `_meta.usage` on
+`tools/call`: `total_tokens` or the sum of `input_tokens` and `output_tokens`. It also accepts
+camelCase equivalents or `prompt_tokens` with `completion_tokens`. Send counts for this call only.
+This is an optional convention. Clients and servers may omit it.
+
 ## How it works
 
 ```
@@ -300,6 +326,10 @@ lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSO
 | `~/.config/opencode/opencode.json` or `.jsonc` | One entry, `mcp.servers.routehub`, when OpenCode is on |
 | `~/.hermes/config.yaml` | One entry, `mcp_servers.routehub`, when Hermes is on |
 | `~/.cursor/mcp.json` | One entry, `mcpServers.routehub`, when Cursor is on |
+
+Usage & Activity keeps the latest 1,000 completed calls in memory until you clear history or quit.
+It records completion time, agent, MCP, tool name, outcome, duration, cache status and reported
+token counts. History excludes arguments, results and error messages.
 
 Cached answers are in memory only, and are gone when the app quits.
 

@@ -29,6 +29,7 @@ struct MainView: View {
             switch model.section {
             case .controlCenter: ControlCenterView()
             case .mcps: MCPsView()
+            case .usage: UsageView()
             case .settings: SettingsView()
             }
         }
@@ -68,6 +69,8 @@ struct MainCommands: Commands {
                 .keyboardShortcut("1")
             Button("MCPs") { model.section = .mcps }
                 .keyboardShortcut("2")
+            Button("Usage & Activity") { model.section = .usage }
+                .keyboardShortcut("3")
             Button("Refresh") { model.refresh() }
                 .keyboardShortcut("r")
             Divider()

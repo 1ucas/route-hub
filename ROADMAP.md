@@ -61,23 +61,15 @@ Keep work and personal tools separate across agents.
 - **Tool aliases** — Give tools distinct names so an agent can tell two issue trackers apart.
 - **Favorites** — Pin frequently adjusted tools at the top of Advanced.
 
-## Usage and context
+## Usage and discovery
 
-Track calls on this Mac and see how much context tools use.
+See which tools agents use and how they discover them.
 
-- **Context budget** — Estimate how many tokens tool definitions take per MCP and agent. Flag clients that load tools on demand and preview savings before hiding unused or overlapping tools.
 - **Dynamic tool discovery** — Let agents search, inspect and call tools on demand through RouteHub. Enforce the same permissions and compare latency and token use with native discovery.
-- **Local activity timeline** — Show the time, agent, MCP, tool and outcome of recent calls on this Mac. Leave out arguments and results and let users clear the history.
 
-### Usage
+### Usage & Activity (in development)
 
-Show how the connections are doing: calls, errors and response times for each MCP, and later
-tokens for each model endpoint.
-
-- Numbers only, never the content of a call, a prompt or an answer.
-- Kept on this Mac. The app still sends nothing about its use to anyone.
-
-To decide: how long the numbers are kept, and how agents hand over the ones about models.
+Compare calls, errors, cache hits, response times and reported token counts by agent, MCP or tool. Inspect individual calls in a local timeline and clear history at any time. Keep arguments and results out of the history.
 
 ## Access controls
 
@@ -101,9 +93,7 @@ An open question is how to show per-agent exceptions alongside the shared switch
 Check a connection and fix problems without starting an agent.
 
 - **MCP Playground** — Build an input form from a tool’s schema, run a test and inspect the result and timing. Confirm calls that could change data.
-- **Connection Doctor** — Check configuration, sign-in and tool listing in sequence. Show the failed step and a suggested fix.
-- **Connection health** — Show the last successful connection, response time and any sign-in needed beside each MCP.
-- **Automatic reconnect** — Retry disconnected MCPs after sleep or network changes, spacing out attempts and prompting when a new sign-in is needed.
+- **Connection Health** — Show the last successful connection, latency and sign-in status. Run diagnostics to find and fix configuration, sign-in or tool discovery problems. After sleep or network changes, retry disconnected MCPs with increasing delays and prompt for sign-in when needed.
 - **Duplicate detection** — Flag direct connections that overlap with hub routes and compare accounts and settings before suggesting migration.
 - **Restore backups** — Preview the difference between an agent’s current config and a saved backup before restoring it.
 
