@@ -38,17 +38,46 @@ struct AgentConfiguratorTests {
             as? Int
     }
 
-    @Test("Migrating an alias enables the connector, backs up the file and preserves its siblings")
-    func migrateOne() throws {
+    @Test("Cursor installs the stdio connector only in the global MCP file")
+    func cursorGlobal() throws {
+        let cursor = try #require(AgentDefinition.all.first { $0.id == "cursor" })
+        let path = ".cursor/mcp.json"
+        let project = "project/" + path
+        let local = #"{"mcpServers":{"private":{"command":"local"}}}"#
+        try write(local, to: project)
+        #expect(configurator.status(of: cursor).state == .notInstalled)
+        try FileManager.default.createDirectory(at: url(".cursor"), withIntermediateDirectories: true)
+        #expect(configurator.status(of: cursor).state == .off)
+        let change = try #require(try configurator.change(cursor, isOn: true))
+        #expect(change.file == url(path))
+        #expect(change.before == nil)
+        try configurator.apply(cursor, isOn: true)
+        #expect(try read(path) == change.after)
+        let json = try JSONSerialization.jsonObject(with: Data(change.after.utf8)) as? [String: [String: [String: Any]]]
+        let entry = try #require(json?["mcpServers"]?["routehub"])
+        #expect(entry["command"] as? String == configurator.connector)
+        #expect(entry["args"] as? [String] == ["--agent", "cursor"])
+        #expect(configurator.status(of: cursor).state == .on)
+        #expect(configurator.status(of: cursor).direct.isEmpty)
+        try configurator.apply(cursor, isOn: false)
+        #expect(configurator.status(of: cursor).state == .off)
+        #expect(try read(project) == local)
+    }
+
+    @Test("Migrating an alias enables the connector, backs up the file and preserves its siblings",
+        arguments: ["claude-code", "cursor"])
+    func migrateOne(id: String) throws {
+        let agent = try #require(AgentDefinition.all.first { $0.id == id })
         let before = #"{"mcpServers":{"issues":{"url":"https://example.org/mcp"},"other":{"command":"test"}}}"#
-        try write(before, to: ".claude.json")
-        let item = try #require(configurator.status(of: claude).direct.first)
+        try write(before, to: agent.configFiles[0])
+        let item = try #require(configurator.status(of: agent).direct.first)
         #expect(item.id == "issues")
         try configurator.finishMigration(item, remove: true)
-        let status = configurator.status(of: claude)
+        let status = configurator.status(of: agent)
         #expect(status.state == .on)
         #expect(status.direct.map(\.id) == ["other"])
-        let backups = try FileManager.default.contentsOfDirectory(at: home.paths.backups.appending(path: claude.id), includingPropertiesForKeys: nil)
+        let backups = try FileManager.default.contentsOfDirectory(
+            at: home.paths.backups.appending(path: agent.id), includingPropertiesForKeys: nil)
         #expect(try String(contentsOf: #require(backups.first), encoding: .utf8) == before)
     }
 

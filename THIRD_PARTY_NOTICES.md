@@ -79,9 +79,11 @@ SOFTWARE.
 
 ## Names and logos
 
-The names and logos of Claude Code, Codex, OpenCode, Hermes Agent and the Model Context Protocol belong to their
+The names and logos of Claude Code, Codex, OpenCode, Hermes Agent, Cursor and the Model Context Protocol belong to their
 owners. RouteHub shows them only to say which product it works with. It is not made or endorsed by
 any of them.
+
+[Cursor icon](https://cursor.com/marketing-static/favicon.svg) from [Cursor](https://cursor.com/brand).
 
 ## Hermes desktop icon
 

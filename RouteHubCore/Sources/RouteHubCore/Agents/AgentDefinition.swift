@@ -33,6 +33,8 @@ public struct AgentDefinition: Identifiable, Sendable {
             return all.first { $0.agent == .opencode }
         case "hermesagent", "hermescli", "hermesmcpclient":
             return all.first { $0.agent == .hermes }
+        case "cursoride", "cursoragent", "cursormcpclient":
+            return all.first { $0.agent == .cursor }
         default:
             return all.first { $0.id.replacing("-", with: "") == key }
         }
@@ -98,6 +100,17 @@ public struct AgentDefinition: Identifiable, Sendable {
             configFiles: [".hermes/config.yaml"],
             format: .yaml,
             section: ["mcp_servers"],
+            makeEntry: { connector, arguments in
+                .object([.init("command", .string(connector)), .init("args", .array(arguments))])
+            }),
+        AgentDefinition(
+            agent: .cursor,
+            name: "Cursor",
+            // Global settings only. https://cursor.com/docs/context/mcp
+            markers: [".cursor"],
+            configFiles: [".cursor/mcp.json"],
+            format: .json,
+            section: ["mcpServers"],
             makeEntry: { connector, arguments in
                 .object([.init("command", .string(connector)), .init("args", .array(arguments))])
             }),

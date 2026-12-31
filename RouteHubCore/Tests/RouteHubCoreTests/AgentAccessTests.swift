@@ -86,7 +86,8 @@ struct AgentAccessTests {
         let restarted = try await TestHub(home: test.home)
         let status = try await restarted.wait(for: "work", toBe: .connected)
         #expect(status.definition == definition)
-        for name in ["codex-mcp-client", "Claude Code", "OpenCode", "codex_cli", "Hermes Agent", "hermes"] {
+        for name in ["codex-mcp-client", "Claude Code", "OpenCode", "codex_cli", "Hermes Agent", "hermes",
+                     "Cursor", "cursor-ide", "cursor-agent", "cursor-mcp-client"] {
             let legacy = try await restarted.connectAgent(name)
             #expect(try await legacy.toolNames().isEmpty)
             #expect(try await legacy.call("work__pid").isError)

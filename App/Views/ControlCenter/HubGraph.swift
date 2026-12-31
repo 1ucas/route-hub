@@ -16,7 +16,7 @@ struct HubGraph: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let layout = GraphLayout(space: space, agents: agents.count, mcps: mcps.count, hasPills: agents.contains { !$0.direct.isEmpty })
+        let layout = GraphLayout(space: space, agents: agents, mcps: mcps.count)
         ZStack {
             HubBeams(beams: beams(layout), core: layout.core, isAnimated: !reduceMotion)
             ForEach(Array(agents.enumerated()), id: \.element.id) { index, agent in
@@ -73,11 +73,13 @@ struct HubGraph: View {
 /// hub in the middle.
 struct GraphLayout {
     let space: CGSize
-    let agents: Int
+    let agents: [GraphAgent]
     let mcps: Int
 
-    var hasPills = false
-    private var agentGap: CGFloat { hasPills ? 132 : 94 }
+    // Reserve space for direct MCPs only under the agents that have them.
+    private func agentHeight(_ count: Int) -> CGFloat {
+        agents.prefix(count).reduce(0) { $0 + ($1.direct.isEmpty ? 94 : 122) }
+    }
     private static let mcpGap: CGFloat = 66
     private static let compactGap: CGFloat = 52
     private static let margin: CGFloat = 20
@@ -94,14 +96,14 @@ struct GraphLayout {
 
     var size: CGSize {
         // The hub and its rings need the last one.
-        let height = max(CGFloat(rows) * gap, CGFloat(agents) * agentGap, 220) + Self.margin
+        let height = max(CGFloat(rows) * gap, agentHeight(agents.count), 220) + Self.margin
         return CGSize(width: space.width, height: height)
     }
 
     var core: CGPoint { CGPoint(x: size.width / 2, y: size.height / 2) }
 
     func agent(_ index: Int) -> CGPoint {
-        CGPoint(x: nodeWidth / 2, y: core.y + offset(index, of: agents) * agentGap)
+        CGPoint(x: nodeWidth / 2, y: core.y - agentHeight(agents.count) / 2 + agentHeight(index) + 47)
     }
 
     func mcp(_ index: Int) -> CGPoint {
@@ -419,6 +421,8 @@ struct AgentLogo: View {
             switch id {
             case "claude-code": logo(.Agents.claudeCode, background: Color(red: 0.961, green: 0.902, blue: 0.875))
             case "codex": logo(.Agents.codex, background: .white)
+            case "cursor":
+                Image(.Agents.cursor).resizable().scaledToFit().frame(width: size, height: size)
             case "hermes":
                 Image(.Agents.hermes).resizable().scaledToFit().frame(width: size, height: size)
             case "opencode": logo(.Agents.opencode, background: Color(red: 0.075, green: 0.063, blue: 0.063))

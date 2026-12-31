@@ -98,7 +98,7 @@ public enum ConnectorError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .invalidArguments:
-            "Expected no arguments or --agent followed by claude-code, codex, opencode or hermes."
+            "Expected no arguments or --agent followed by claude-code, codex, opencode, hermes or cursor."
         case .notInsideApp:
             "The connector must run from inside RouteHub.app. Reconnect this agent in RouteHub."
         case .launchFailed(let status):

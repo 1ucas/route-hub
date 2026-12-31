@@ -149,7 +149,7 @@ struct MCPDetail: View {
                 Badge(mcp.definition.isEnabled ? "\(count) of \(AgentDefinition.all.count) allowed" : "Paused",
                       tone: count > 0 ? .info : .neutral)
             }
-            let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: min(4, AgentDefinition.all.count))
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: AgentDefinition.all.count)
             LazyVGrid(columns: columns, spacing: 10) {
                 ForEach(AgentDefinition.all) { agent in
                     AgentAccessCard(agent: agent, mcp: mcp)
@@ -345,19 +345,21 @@ private struct AgentAccessCard: View {
 
     var body: some View {
         Toggle(isOn: Binding { allowed } set: { model.setEnabled($0, agent, of: mcp) }) {
-            AgentLogo(id: agent.id, size: 34)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(agent.name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.ink0)
-                Text(allowed ? "Allowed" : "No access")
-                    .font(.system(size: 12))
-                    .foregroundStyle(allowed ? .success : .ink2)
+            HStack(spacing: 7) {
+                AgentLogo(id: agent.id, size: 28)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(agent.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.ink0)
+                    Text(allowed ? "Allowed" : "No access")
+                        .font(.system(size: 12))
+                        .foregroundStyle(allowed ? .success : .ink2)
+                }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .toggleStyle(HubToggleStyle(showsLabel: true))
+        .toggleStyle(HubToggleStyle(size: .small, showsLabel: true))
         .accessibilityLabel("Allow \(agent.name) to use \(mcp.id)")
         .padding(.vertical, 16)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 9)
         .cardSurface(isHovered ? .cardHover : .card, border: isHovered ? .borderStrong : .borderSubtle)
         .onHover { isHovered = $0 }
         .help("Change access to \(mcp.id) for \(agent.name) only")

@@ -18,7 +18,7 @@
 </p>
 
 RouteHub is a native macOS app that connects to each MCP once. Choose which MCPs Claude Code,
-Codex, OpenCode and Hermes can use without signing in again or editing configs by hand.
+Codex, OpenCode, Hermes and Cursor can use without signing in again or editing configs by hand.
 
 [Download RouteHub for macOS 15+](https://github.com/1ucas/route-hub/releases/latest) · [Build from source](#build)
 
@@ -38,7 +38,7 @@ No paid plan, no account, no telemetry. It connects only to your MCPs and their 
 
 Your agents on the left, your MCPs on the right, and one hub in between.
 
-![The Control Center with Claude Code, Codex, OpenCode and Hermes on the left, the hub in the middle, and four MCPs on the right](screenshots/control-center.png)
+![The Control Center with Claude Code, Codex, OpenCode, Hermes and Cursor on the left, the hub in the middle, and four MCPs on the right](screenshots/control-center.png)
 
 ## Requirements
 
@@ -97,30 +97,30 @@ Keep the path short. macOS limits the path of a socket to 103 bytes.
 - **MCPs** is where you add an MCP, sign in, and [choose which agents can use it](#agent-access).
   Expand **Advanced** to manage tools and [cache](#cache) settings.
 
-Direct MCPs in each agent’s user config appear as pills below its card. Click a pill to migrate that connection or reuse a matching hub connection under another name. Review the account and enabled tools when choosing an existing connection. New connections start with all four agents allowed. To reuse an existing connection, make sure it allows the agent you’re migrating.
+Direct MCPs in each agent’s user config appear as pills below its card. Click a pill to migrate that connection or reuse a matching hub connection under another name. Review the account and enabled tools when choosing an existing connection. New connections start with all agents allowed. To reuse an existing connection, make sure it allows the agent you’re migrating.
 
 RouteHub checks that the hub can list tools before backing up the agent config and removing the selected direct entry. Uncheck the removal option to keep both routes. Project configs and entries with unsupported settings require manual setup.
 
-![Direct MCP pills below the Claude Code and Codex cards](screenshots/direct-mcps.png)
+![Direct MCPs below the Claude Code, Codex and Cursor cards](screenshots/direct-mcps.png)
 
 ![Reviewing a direct MCP migration to an existing hub connection](screenshots/migrate-connection.png)
 
-![The change to the config of Codex, shown before it is applied](screenshots/turn-on-agent.png)
+![The change to Cursor’s global MCP config, shown before it is applied](screenshots/turn-on-agent.png)
 
 ### Agent access
 
 Select an MCP under **MCPs**. In **Agent access**, turn off OpenCode to hide that MCP from
-OpenCode while keeping it available to Claude Code, Codex and Hermes. Each choice applies to all sessions
+OpenCode while keeping it available to Claude Code, Codex, Hermes and Cursor. Each choice applies to all sessions
 of that agent. You can set it before connecting an agent in Control Center.
 
-![Linear allowed for Claude Code, Codex and Hermes, with OpenCode switched off and Advanced collapsed](screenshots/mcps.png)
+![Linear allowed for Claude Code, Codex, Hermes and Cursor, with OpenCode switched off and Advanced collapsed](screenshots/mcps.png)
 
 - **The switch in the header** disconnects the MCP for everyone. Turning it back on restores your
-  agent choices. Switching off all four cards leaves the shared connection running.
+  agent choices. Switching off all five cards leaves the shared connection running.
 - **Open sessions** receive a tool list change notification. RouteHub also rejects calls to hidden
   tools before looking in the cache, even if a client still shows an old list. Calls already sent
   to the MCP can finish. Other agents keep the same connection, credentials and cached answers.
-- **Upgrading from 0.1.0** keeps your tool switches and cache durations. All four agents start
+- **Upgrading from 0.1.0** keeps your tool switches and cache durations. All agents start
   allowed. In Control Center, click **Review & update** for each outdated connector, review the
   agent ID in the diff, apply the change and restart that agent. Later access changes take effect
   without another config edit.
@@ -202,9 +202,30 @@ the Hermes switch. RouteHub leaves unsupported YAML such as merged server mappin
 Keep entries with secret references or custom tool filters in Hermes until you can migrate
 them manually. See the [Hermes MCP guide](https://hermesagent.com/docs/user-guide/features/mcp).
 
+### Cursor
+
+Open Cursor once, then turn on **Cursor** in **Control Center**. Review the change to
+`~/.cursor/mcp.json`, apply it and restart open Cursor sessions. With RouteHub in Applications,
+a new config looks like this.
+
+```json
+{
+  "mcpServers": {
+    "routehub": {
+      "command": "/Applications/RouteHub.app/Contents/MacOS/routehub-connector",
+      "args": ["--agent", "cursor"]
+    }
+  }
+}
+```
+
+RouteHub reads and edits only [Cursor’s global MCP config](https://cursor.com/docs/context/mcp).
+Project files such as `my-project/.cursor/mcp.json` stay separate. A server configured there
+can still be available directly in that project even if you turn it off in RouteHub.
+
 ### Other agents
 
-The Control Center sets up Claude Code, Codex, OpenCode and Hermes. Any other agent that can start a local
+The Control Center sets up Claude Code, Codex, OpenCode, Hermes and Cursor. Any other agent that can start a local
 (stdio) MCP can use the hub too: add one MCP to its config, with the connector as the command and no
 arguments. Many agents write it like this:
 
@@ -220,8 +241,8 @@ arguments. Many agents write it like this:
 
 Without an explicit ID, RouteHub tries to recognize the MCP client name and then its display
 title. Unrecognized clients keep access to globally enabled MCPs and tools. For a manual entry
-that should follow one of the four switches, pass `--agent` and `claude-code`, `codex`,
-`opencode` or `hermes` as two arguments. An invalid argument stops the connector.
+that should follow one of the five switches, pass `--agent` and `claude-code`, `codex`,
+`opencode`, `hermes` or `cursor` as two arguments. An invalid argument stops the connector.
 
 These switches manage tool availability for cooperating clients. They do not authenticate local
 processes. Software running as your Mac user can choose a different connector ID.
@@ -272,12 +293,13 @@ lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSO
 | --- | --- |
 | `~/.routehub/config.json` | Your MCPs: URLs, commands, the names of headers and variables, excluded agent IDs in `disabledAgents`, and which tools are off or cached. Never a secret value |
 | `~/.routehub/backups/` | The last 10 versions of each agent config, from before each change |
-| `~/.routehub/{cc,cx,oc,hm,hub}.sock`, `hub.lock` | Sockets for Claude Code, Codex, OpenCode, Hermes and manual clients, and the lock that keeps a second copy of the app out |
+| `~/.routehub/{cc,cx,oc,hm,cu,hub}.sock`, `hub.lock` | Sockets for Claude Code, Codex, OpenCode, Hermes, Cursor and manual clients, and the lock that keeps a second copy of the app out |
 | Keychain | OAuth tokens, header values and environment values |
 | `~/.claude.json` | One entry, `mcpServers.routehub`, when Claude Code is on |
 | `~/.codex/config.toml` | One entry, `[mcp_servers.routehub]`, when Codex is on |
 | `~/.config/opencode/opencode.json` or `.jsonc` | One entry, `mcp.servers.routehub`, when OpenCode is on |
 | `~/.hermes/config.yaml` | One entry, `mcp_servers.routehub`, when Hermes is on |
+| `~/.cursor/mcp.json` | One entry, `mcpServers.routehub`, when Cursor is on |
 
 Cached answers are in memory only, and are gone when the app quits.
 
