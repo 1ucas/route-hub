@@ -22,12 +22,7 @@ public final class Hub {
     private var definitions: [String: MCPDefinition] = [:]
     private var upstreams: [String: Upstream] = [:]
     private var sessions: [UUID: AgentSession] = [:]
-    private var activity: [ToolActivity] = []
-
-    public func clearActivity() {
-        activity.removeAll()
-        publish()
-    }
+    private var history: ActivityHistory?
 
     private var listener: UnixSocketListener?
     private lazy var cache = ResponseCache { [weak self] in self?.publish() }
@@ -68,7 +63,7 @@ public final class Hub {
                 status.cacheNotice = cache.notice(about: definition.id)
                 return status
             },
-            activity: activity,
+            activity: history?.events ?? [], activityProblem: history?.problem,
             agents: sessions.values.map(\.connection).sorted { $0.connectedAt < $1.connectedAt })
     }
 
@@ -89,6 +84,7 @@ public final class Hub {
                 }
                 Task { await self.accept(descriptor, agent: agent) }
             }
+            history = ActivityHistory(url: paths.activity)
             state = .running
             for definition in definitions.values where definition.isEnabled { connect(definition) }
         } catch {
@@ -99,6 +95,7 @@ public final class Hub {
 
     /// Disconnects the agents and ends every local MCP.
     public func stop() async {
+        history = nil
         listener?.stop()
         listener = nil
         state = .stopped
@@ -110,6 +107,12 @@ public final class Hub {
             for upstream in upstreams { group.addTask { await upstream.stop() } }
         }
         definitions.keys.forEach(cache.forget)
+        publish()
+    }
+
+    public func clearActivity() throws {
+        try requireRunning()
+        try history?.clear()
         publish()
     }
 
@@ -367,8 +370,7 @@ public final class Hub {
                 agent: String((connection.name ?? "Unknown").prefix(100)), mcp: id,
                 tool: String(tool.prefix(256)), duration: start.duration(to: .now),
                 outcome: outcome, agentTokens: agentTokens, mcpTokens: mcpTokens)
-            if activity.count == ToolActivity.limit { activity.removeFirst() }
-            activity.append(event)
+            history?.append(event)
             publish()
         }
         // Settings can change while waiting for initial discovery. Check again before cache

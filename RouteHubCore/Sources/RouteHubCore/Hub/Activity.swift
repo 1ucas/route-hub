@@ -2,8 +2,8 @@ import Foundation
 import MCP
 
 /// A completed attempt through the hub. Never retain arguments, results or error messages.
-public struct ToolActivity: Identifiable, Hashable, Sendable {
-    public enum Outcome: String, CaseIterable, Sendable {
+public struct ToolActivity: Identifiable, Hashable, Sendable, Codable {
+    public enum Outcome: String, CaseIterable, Sendable, Codable {
         case success = "Success"
         case cacheHit = "Cache hit"
         case error = "Error"
@@ -12,8 +12,8 @@ public struct ToolActivity: Identifiable, Hashable, Sendable {
     }
 
     public static let limit = 1_000
-    public let id = UUID()
-    public let completedAt = Date.now
+    public private(set) var id = UUID()
+    public private(set) var completedAt = Date.now
     public let agent: String
     public let mcp: String
     public let tool: String
@@ -28,8 +28,8 @@ public struct ToolActivity: Identifiable, Hashable, Sendable {
     static func tokens(_ metadata: Metadata?) -> Int? {
         guard case .object(let usage) = metadata?["usage"] else { return nil }
         func count(_ key: String) -> Int? {
-            // Bound untrusted counts so even a full history can be summed safely.
-            guard case .int(let n) = usage[key], (0...Int.max / (2 * limit)).contains(n) else { return nil }
+            // Leave room for both input and output counts.
+            guard case .int(let n) = usage[key], (0...Int.max / 2).contains(n) else { return nil }
             return n
         }
         if let total = count("total_tokens") ?? count("totalTokens") { return total }
@@ -68,7 +68,18 @@ public struct UsageSummary {
         let mcp = events.compactMap(\.mcpTokens)
         agentReports = agent.count
         mcpReports = mcp.count
-        agentTokens = agent.isEmpty ? nil : agent.reduce(0, +)
-        mcpTokens = mcp.isEmpty ? nil : mcp.reduce(0, +)
+        agentTokens = Self.total(agent)
+        mcpTokens = Self.total(mcp)
+    }
+
+    // Counts come from clients and servers, and the number of MCPs has no fixed cap.
+    private static func total(_ counts: [Int]) -> Int? {
+        guard !counts.isEmpty else { return nil }
+        var sum = 0
+        for count in counts {
+            guard count >= 0, count <= Int.max - sum else { return nil }
+            sum += count
+        }
+        return sum
     }
 }

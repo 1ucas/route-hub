@@ -74,7 +74,9 @@ final class AppModel {
 
     func stop() async { await hub?.stop() }
 
-    func clearActivity() { Task { await hub?.clearActivity() } }
+    func clearActivity() {
+        perform("Couldn’t clear history") { try await $0.clearActivity() }
+    }
 
     func restart() {
         Task { await hub?.start() }

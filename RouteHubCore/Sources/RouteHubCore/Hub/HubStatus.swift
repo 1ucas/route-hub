@@ -112,6 +112,7 @@ public struct HubStatus: Hashable, Sendable {
     public var credentials: CredentialVault.Storage
     public var mcps: [MCPStatus] = []
     public var activity: [ToolActivity] = []
+    public var activityProblem: String?
     public var agents: [AgentConnection] = []
 
     public var callCount: Int { mcps.reduce(0) { $0 + $1.callCount } }

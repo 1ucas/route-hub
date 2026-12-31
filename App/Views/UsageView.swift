@@ -40,7 +40,10 @@ struct UsageView: View {
                     .buttonStyle(IconButtonStyle())
                     .accessibilityLabel("Clear history")
                     .help("Clear all usage and activity")
-                    .disabled(history.isEmpty)
+                    .disabled(history.isEmpty && model.status?.activityProblem == nil)
+            }
+            if let problem = model.status?.activityProblem {
+                Notice(title: "History is temporary", detail: problem, tone: .warning)
             }
             if events.isEmpty && (outcome == nil || history.isEmpty) {
                 empty
@@ -49,7 +52,7 @@ struct UsageView: View {
             } else {
                 usage(events)
             }
-            Label("The latest 1,000 calls stay in memory until you quit or clear history. Arguments and results are excluded.",
+            Label("RouteHub keeps the latest 1,000 calls per MCP on this Mac. History excludes arguments and results.",
                   systemImage: "lock")
                 .font(.system(size: 12)).foregroundStyle(.ink2)
         }
@@ -62,7 +65,7 @@ struct UsageView: View {
                 model.clearActivity()
             }
         } message: {
-            Text("This clears history for every agent and MCP, including calls hidden by filters. Cached answers are unchanged.")
+            Text("This deletes saved history from this Mac for every agent and MCP, including calls hidden by filters. Cached answers are unchanged.")
         }
         .onChange(of: timeline) { outcome = nil }
     }

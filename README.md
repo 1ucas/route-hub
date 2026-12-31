@@ -256,7 +256,12 @@ count toward the error rate. Durations include time spent waiting for discovery 
 **Activity** lists the newest calls first. Filter by outcome to isolate cache hits, errors,
 blocked calls or cancellations. A cyan **Cache hit** means RouteHub reused an answer or shared
 an identical call already in progress.
-The trash button clears all history across both views, including calls hidden by filters. It leaves
+
+Each MCP has room for its latest 1,000 calls across all agents. For example, four MCPs can keep
+4,000 calls. The next call to a full MCP replaces only its oldest record. There is no time limit.
+History follows the MCP ID across restarts, even if you remove the connection and reuse its ID.
+
+The trash button deletes saved history for every MCP, including calls hidden by filters. It leaves
 cached answers and the counters on the MCP page intact.
 
 ![Usage grouped by MCP with sample calls](screenshots/usage.jpg)
@@ -319,6 +324,7 @@ lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSO
 | Where | What |
 | --- | --- |
 | `~/.routehub/config.json` | Your MCPs: URLs, commands, the names of headers and variables, excluded agent IDs in `disabledAgents`, and which tools are off or cached. Never a secret value |
+| `~/.routehub/activity.sqlite` | Local Usage & Activity history, up to 1,000 completed calls per MCP ID |
 | `~/.routehub/backups/` | The last 10 versions of each agent config, from before each change |
 | `~/.routehub/{cc,cx,oc,hm,cu,hub}.sock`, `hub.lock` | Sockets for Claude Code, Codex, OpenCode, Hermes, Cursor and manual clients, and the lock that keeps a second copy of the app out |
 | Keychain | OAuth tokens, header values and environment values |
@@ -328,8 +334,7 @@ lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSO
 | `~/.hermes/config.yaml` | One entry, `mcp_servers.routehub`, when Hermes is on |
 | `~/.cursor/mcp.json` | One entry, `mcpServers.routehub`, when Cursor is on |
 
-Usage & Activity keeps the latest 1,000 completed calls in memory until you clear history or quit.
-It records completion time, agent, MCP, tool name, outcome, duration, cache status and reported
+Usage & Activity records completion time, agent, MCP, tool name, outcome, duration, cache status and reported
 token counts. History excludes arguments, results and error messages.
 
 Cached answers are in memory only, and are gone when the app quits.
