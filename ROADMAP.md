@@ -4,7 +4,11 @@
 
 Ideas for future versions, with no dates set.
 
-## Catalog of approved MCPs
+## Connection setup
+
+Add MCPs, migrate existing connections and configure model endpoints.
+
+### Catalog of approved MCPs
 
 A list of MCPs the company has approved, to add with one click instead of typing a URL or a
 command.
@@ -20,28 +24,7 @@ To decide:
 - Whether the catalog only suggests, or also blocks MCPs that are not in it.
 - Who maintains it, and how the app learns that an approval was withdrawn.
 
-## Model endpoints
-
-Set the URL that an agent uses for its models, such as a company's gateway, from the same place as
-its MCPs.
-
-- The app writes the setting to the agent's own config, with the same preview and backup as today.
-- Prompts and answers go straight from the agent to the endpoint. They do not pass through the app.
-
-To decide: which agents and settings, where the key for an endpoint is kept, and whether routing
-between endpoints is ever worth having the traffic pass through the app.
-
-## Usage
-
-Show how the connections are doing: calls, errors and response times for each MCP, and later
-tokens for each model endpoint.
-
-- Numbers only, never the content of a call, a prompt or an answer.
-- Kept on this Mac. The app still sends nothing about its use to anyone.
-
-To decide: how long the numbers are kept, and how agents hand over the ones about models.
-
-## Import from agents
+### Import from agents
 
 Control Center can already migrate one direct MCP at a time. A batch review could handle several connections from Claude Code, Codex, OpenCode, Hermes and Cursor together.
 
@@ -57,12 +40,16 @@ To decide:
 - Whether to read the configs of projects too, such as `.mcp.json`.
 - Whether an unsigned build may remove the originals. It loses secrets when it quits.
 
-## Tool switches per agent
+### Model endpoints
 
-RouteHub already lets you choose agents for a whole MCP. A future option could let you share
-a tool like issue search with everyone while reserving issue creation for one agent.
+Set the URL that an agent uses for its models, such as a company's gateway, from the same place as
+its MCPs.
 
-An open question is how to show per-agent exceptions alongside the shared switches in Advanced.
+- The app writes the setting to the agent's own config, with the same preview and backup as today.
+- Prompts and answers go straight from the agent to the endpoint. They do not pass through the app.
+
+To decide: which agents and settings, where the key for an endpoint is kept, and whether routing
+between endpoints is ever worth having the traffic pass through the app.
 
 ## Profiles and accounts
 
@@ -74,13 +61,23 @@ Keep work and personal tools separate across agents.
 - **Tool aliases** — Give tools distinct names so an agent can tell two issue trackers apart.
 - **Favorites** — Pin frequently adjusted tools at the top of Advanced.
 
-## Context and discovery
+## Usage and context
 
-Help users decide which tools an agent needs.
+Track calls on this Mac and see how much context tools use.
 
 - **Context budget** — Estimate how many tokens tool definitions take per MCP and agent. Flag clients that load tools on demand and preview savings before hiding unused or overlapping tools.
 - **Dynamic tool discovery** — Let agents search, inspect and call tools on demand through RouteHub. Enforce the same permissions and compare latency and token use with native discovery.
 - **Local activity timeline** — Show the time, agent, MCP, tool and outcome of recent calls on this Mac. Leave out arguments and results and let users clear the history.
+
+### Usage
+
+Show how the connections are doing: calls, errors and response times for each MCP, and later
+tokens for each model endpoint.
+
+- Numbers only, never the content of a call, a prompt or an answer.
+- Kept on this Mac. The app still sends nothing about its use to anyone.
+
+To decide: how long the numbers are kept, and how agents hand over the ones about models.
 
 ## Access controls
 
@@ -91,6 +88,13 @@ These controls would cover calls through RouteHub. Direct connections bypass the
 - **Read-only mode** — Hide and block tools unless the MCP marks them read-only. Explain that the server supplies this label and may be wrong.
 - **Tool change review** — Show added and removed tools and changes to descriptions or input schemas. Offer to hold new or changed tools for review.
 - **Pause all calls** — Block new calls across all agents with one switch while preserving their settings. Calls already sent may finish.
+
+### Tool switches per agent
+
+RouteHub already lets you choose agents for a whole MCP. A future option could let you share
+a tool like issue search with everyone while reserving issue creation for one agent.
+
+An open question is how to show per-agent exceptions alongside the shared switches in Advanced.
 
 ## Testing and recovery
 
