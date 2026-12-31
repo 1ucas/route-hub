@@ -247,7 +247,7 @@ that should follow one of the five switches, pass `--agent` and `claude-code`, `
 These switches manage tool availability for cooperating clients. They do not authenticate local
 processes. Software running as your Mac user can choose a different connector ID.
 
-### Usage & Activity (in development)
+### Usage & Activity
 
 Open **Usage & Activity** with ⌘3. Filter by agent or MCP, then group **Usage** by MCP, agent
 or tool. Each completed attempt counts once, including blocked and cancelled calls. Only failures

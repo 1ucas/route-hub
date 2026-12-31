@@ -67,7 +67,7 @@ See which tools agents use and how they discover them.
 
 - **Dynamic tool discovery** — Let agents search, inspect and call tools on demand through RouteHub. Enforce the same permissions and compare latency and token use with native discovery.
 
-### Usage & Activity (in development)
+### Usage & Activity (available in 0.4.0)
 
 Compare calls, errors, cache hits, response times and token counts by agent, MCP or tool. Count request and response tokens locally, including cached responses. Keep the latest 1,000 calls per MCP on this Mac across restarts. Inspect them in a timeline and clear saved history at any time. Keep arguments and results out of the history.
 
