@@ -247,6 +247,41 @@ that should follow one of the five switches, pass `--agent` and `claude-code`, `
 These switches manage tool availability for cooperating clients. They do not authenticate local
 processes. Software running as your Mac user can choose a different connector ID.
 
+### Usage & Activity
+
+Open **Usage & Activity** with ⌘3. Filter by agent or MCP, then group **Usage** by MCP, agent
+or tool. Each completed attempt counts once, including blocked and cancelled calls. Only failures
+count toward the error rate. Durations include time spent waiting for discovery and cache hits.
+
+**Activity** lists the newest calls first. Filter by outcome to isolate cache hits, errors,
+blocked calls or cancellations. A cyan **Cache hit** means RouteHub reused an answer or shared
+an identical call already in progress.
+
+Each MCP has room for its latest 1,000 calls across all agents. For example, four MCPs can keep
+4,000 calls. The next call to a full MCP replaces only its oldest record. There is no time limit.
+History follows the MCP ID across restarts, even if you remove the connection and reuse its ID.
+
+The trash button deletes saved history for every MCP, including calls hidden by filters. It leaves
+cached answers and the counters on the MCP page intact.
+
+![Usage grouped by MCP with sample calls](screenshots/usage.jpg)
+
+![Activity timeline with sample calls](screenshots/activity.jpg)
+
+**Request tokens** count the tool name (including the MCP prefix) and arguments sent by the agent.
+**Response tokens** count the result returned to the agent, including structured data and error
+messages. Each agent receives its own response, so a cache hit counts in both directions.
+
+RouteHub uses the bundled [cl100k_base tokenizer](https://github.com/openai/tiktoken) on this Mac.
+It counts compact JSON with sorted keys and skips the JSON-RPC envelope and top-level `_meta`.
+Binary attachments count as their base64 text in JSON. History stores only the counts for these
+measurements. No requests go to a token counting service.
+
+These numbers measure MCP traffic. An agent may shorten a result or use a model with a different
+tokenizer, so the totals can differ from the provider’s bill. Hover over an abbreviated count
+such as **20.0K** for the exact number. A dash means no measurement is available. Older calls
+remain in history without token counts, since RouteHub never saved their payloads there.
+
 ## How it works
 
 ```
@@ -292,6 +327,7 @@ lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSO
 | Where | What |
 | --- | --- |
 | `~/.routehub/config.json` | Your MCPs: URLs, commands, the names of headers and variables, excluded agent IDs in `disabledAgents`, and which tools are off or cached. Never a secret value |
+| `~/.routehub/activity.sqlite` | Local Usage & Activity history, up to 1,000 completed calls per MCP ID |
 | `~/.routehub/backups/` | The last 10 versions of each agent config, from before each change |
 | `~/.routehub/{cc,cx,oc,hm,cu,hub}.sock`, `hub.lock` | Sockets for Claude Code, Codex, OpenCode, Hermes, Cursor and manual clients, and the lock that keeps a second copy of the app out |
 | Keychain | OAuth tokens, header values and environment values |
@@ -300,6 +336,9 @@ lead to its MCPs, and the shape of an entry. This covers agents with a JSON, JSO
 | `~/.config/opencode/opencode.json` or `.jsonc` | One entry, `mcp.servers.routehub`, when OpenCode is on |
 | `~/.hermes/config.yaml` | One entry, `mcp_servers.routehub`, when Hermes is on |
 | `~/.cursor/mcp.json` | One entry, `mcpServers.routehub`, when Cursor is on |
+
+Usage & Activity records completion time, agent, MCP, tool name, outcome, duration, cache status and local
+token counts. History excludes arguments, results and error messages.
 
 Cached answers are in memory only, and are gone when the app quits.
 
@@ -333,4 +372,4 @@ See [ROADMAP.md](ROADMAP.md) for what comes next.
 
 Copyright 2026 Lucas Maciel. Licensed under the [Apache License 2.0](LICENSE).
 
-The icons and logos have their own terms: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+For the terms covering icons, logos and the tokenizer, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -55,6 +55,7 @@ public struct HubPaths: Hashable, Sendable {
     public var data: URL {
         home.appending(path: ".routehub", directoryHint: .isDirectory)
     }
+    public var activity: URL { data.appending(path: "activity.sqlite", directoryHint: .notDirectory) }
     public var config: URL { data.appending(path: "config.json", directoryHint: .notDirectory) }
     public var socket: URL { data.appending(path: "hub.sock", directoryHint: .notDirectory) }
     public func socket(for agent: ConnectorAgent?) -> URL {

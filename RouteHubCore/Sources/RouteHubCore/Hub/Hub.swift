@@ -22,6 +22,8 @@ public final class Hub {
     private var definitions: [String: MCPDefinition] = [:]
     private var upstreams: [String: Upstream] = [:]
     private var sessions: [UUID: AgentSession] = [:]
+    private var history: ActivityHistory?
+
     private var listener: UnixSocketListener?
     private lazy var cache = ResponseCache { [weak self] in self?.publish() }
 
@@ -61,6 +63,7 @@ public final class Hub {
                 status.cacheNotice = cache.notice(about: definition.id)
                 return status
             },
+            activity: history?.events ?? [], activityProblem: history?.problem,
             agents: sessions.values.map(\.connection).sorted { $0.connectedAt < $1.connectedAt })
     }
 
@@ -81,6 +84,7 @@ public final class Hub {
                 }
                 Task { await self.accept(descriptor, agent: agent) }
             }
+            history = ActivityHistory(url: paths.activity)
             state = .running
             for definition in definitions.values where definition.isEnabled { connect(definition) }
         } catch {
@@ -91,6 +95,7 @@ public final class Hub {
 
     /// Disconnects the agents and ends every local MCP.
     public func stop() async {
+        history = nil
         listener?.stop()
         listener = nil
         state = .stopped
@@ -102,6 +107,12 @@ public final class Hub {
             for upstream in upstreams { group.addTask { await upstream.stop() } }
         }
         definitions.keys.forEach(cache.forget)
+        publish()
+    }
+
+    public func clearActivity() throws {
+        try requireRunning()
+        try history?.clear()
         publish()
     }
 
@@ -341,36 +352,62 @@ public final class Hub {
         }
     }
 
-    func callTool(_ name: String, arguments: [String: Value]?, session: UUID) async throws -> CallTool.Result {
+    func callTool(
+        _ name: String, arguments: [String: Value]?, session: UUID
+    ) async throws -> CallTool.Result {
         guard let (id, tool) = ToolName.split(name), let upstream = upstreams[id] else {
             throw MCPError.invalidParams("Unknown tool “\(name)”. No MCP in RouteHub matches its prefix.")
         }
         guard let connection = sessions[session]?.connection else {
             return .failure("The RouteHub session has ended.")
         }
+        let start = ContinuousClock.now
+        func record(_ outcome: ToolActivity.Outcome, result: CallTool.Result? = nil, error: MCPError? = nil) async {
+            let counts = await TrafficTokens.measure(name: name, arguments: arguments, result: result, error: error)
+            let event = ToolActivity(
+                agent: String((connection.name ?? "Unknown").prefix(100)), mcp: id,
+                tool: String(tool.prefix(256)), duration: start.duration(to: .now),
+                outcome: outcome, requestTokens: counts.request, responseTokens: counts.response)
+            history?.append(event)
+            publish()
+        }
         // Settings can change while waiting for initial discovery. Check again before cache
         // lookup or dispatch, and never call a replaced upstream.
         await settle { $0 === upstream && definitions[id]?.isEnabled(for: connection.agentID) == true }
         guard upstreams[id] === upstream, let definition = definitions[id],
             definition.isEnabled(for: connection.agentID) else {
-            return .failure("The MCP “\(id)” is unavailable to this agent in RouteHub. The tool was not called.")
+            let denied = CallTool.Result.failure("The MCP “\(id)” is unavailable to this agent in RouteHub. The tool was not called.")
+            await record(.blocked, result: denied)
+            return denied
         }
         // An agent can still have the list from before. The call reaches neither the cache nor the
         // MCP, so it clears no answers.
         guard !definition.disabledTools.contains(tool) else {
-            return .failure(
+            let denied = CallTool.Result.failure(
                 "The user turned off the tool “\(tool)” of the MCP “\(id)” in RouteHub, so it was not called. "
                     + "If you need it, ask the user to turn it on in RouteHub.")
+            await record(.blocked, result: denied)
+            return denied
         }
-        guard let limit = definition.cacheLimits[tool] else {
-            // It may have changed what the kept answers say, also when it failed. An agent has to
-            // see its own changes.
-            defer { if !upstream.isReadOnly(tool) { cache.clear(id, because: tool) } }
-            return try await upstream.call(tool, arguments: arguments)
-        }
-        let key = ResponseCache.Key(mcp: id, tool: tool, arguments: arguments)
-        return try await cache.answer(to: key, keptFor: limit) {
-            try await upstream.call(tool, arguments: arguments)
+        do {
+            var hit = false
+            let result: CallTool.Result
+            if let limit = definition.cacheLimits[tool] {
+                let key = ResponseCache.Key(mcp: id, tool: tool, arguments: arguments)
+                result = try await cache.answer(to: key, keptFor: limit, onHit: { hit = true }) {
+                    try await upstream.call(tool, arguments: arguments)
+                }
+            } else {
+                // Writes may invalidate answers even when they fail.
+                defer { if !upstream.isReadOnly(tool) { cache.clear(id, because: tool) } }
+                result = try await upstream.call(tool, arguments: arguments)
+            }
+            // A cache hit still delivers a complete response to the agent.
+            await record(result.isError ? .error : (hit ? .cacheHit : .success), result: result)
+            return result
+        } catch {
+            await record(error is CancellationError ? .cancelled : .error, error: error as? MCPError)
+            throw error
         }
     }
 

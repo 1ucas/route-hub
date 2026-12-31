@@ -71,6 +71,9 @@ await server.setHandler(for: CallTool.self) { parameters, _ in
         exit(3)
     case "calls":
         // How many calls got here, this one included. As an error, if asked to.
+        if argument == "report-usage" {
+            return .text(String(callCount), meta: ["usage": ["total_tokens": 35]])
+        }
         return .init(content: [.text(String(callCount))], isError: argument == "fail")
     default:
         throw MCPError.invalidParams("Unknown tool \(parameters.name)")

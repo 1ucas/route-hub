@@ -114,6 +114,8 @@
     .app:has(#view-center:checked) .view-center,
     .app:has(#view-agent:checked) .view-agent,
     .app:has(#view-migrate:checked) .view-migrate,
+    .app:has(#view-usage:checked) .view-usage,
+    .app:has(#view-activity:checked) .view-activity,
     .app:has(#view-advanced:checked) .view-advanced,
     .app:has(#view-mcps:checked) .view-mcps { display: block; }
     .view img { width: 100%; height: auto; border-radius: 1.1%/1.76%; box-shadow: 0 0 0 1px var(--line); }
@@ -175,7 +177,7 @@
           <li><b>Cache the answers</b> to repeated calls</li>
         </ul>
         <div class="actions">
-          <a class="button main" href="https://github.com/1ucas/route-hub/releases/download/v0.3.0/RouteHub-0.3.0.dmg">Download for macOS 15+</a>
+          <a class="button main" href="https://github.com/1ucas/route-hub/releases/download/v0.4.0/RouteHub-0.4.0.dmg">Download for macOS 15+</a>
         </div>
       </div>
     </div>
@@ -241,6 +243,8 @@
         <input class="hidden" type="radio" name="view" id="view-migrate"><label for="view-migrate">Migrate an MCP</label>
         <input class="hidden" type="radio" name="view" id="view-mcps" checked><label for="view-mcps">Agent access</label>
         <input class="hidden" type="radio" name="view" id="view-advanced"><label for="view-advanced">Advanced</label>
+        <input class="hidden" type="radio" name="view" id="view-usage"><label for="view-usage">Usage</label>
+        <input class="hidden" type="radio" name="view" id="view-activity"><label for="view-activity">Activity</label>
       </fieldset>
       <figure class="view view-center">
         <img src="images/control-center.webp" width="2000" height="1250" alt="Control Center with Cursor enabled alongside Claude Code and Hermes, with direct MCPs below Claude Code and Codex.">
@@ -257,6 +261,14 @@
       <figure class="view view-advanced">
         <img src="images/advanced.webp" width="2000" height="1250" loading="lazy" alt="Advanced shows individual Linear tool switches, read-only labels, the tool filter and cache durations.">
         <figcaption>Open Advanced when you need individual tools. Search by name, turn off tools for everyone with access, or choose how long to cache answers.</figcaption>
+      </figure>
+      <figure class="view view-usage">
+        <img src="images/usage.webp" width="2000" height="1250" loading="lazy" alt="Usage grouped by MCP with example calls, errors, cache hits, durations and separate request and response token counts.">
+        <figcaption>Compare calls by agent, MCP or tool. RouteHub counts request and response tokens on your Mac, including cached replies. The sample totals measure MCP traffic and can differ from model billing.</figcaption>
+      </figure>
+      <figure class="view view-activity">
+        <img src="images/activity.webp" width="2000" height="1250" loading="lazy" alt="Activity timeline showing sample calls, the agent and tool for each call, its outcome and duration.">
+        <figcaption>Filter calls by outcome. Cyan marks cache hits. RouteHub saves the latest 1,000 calls per MCP on this Mac across restarts. Clear history at any time. History excludes arguments and results.</figcaption>
       </figure>
       <figure class="view view-migrate">
         <img src="images/migrate-connection.webp" width="2000" height="1250" loading="lazy" alt="Migrating Cursor’s issues MCP to the existing Linear connection, with removal of the direct entry checked.">

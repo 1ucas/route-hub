@@ -52,14 +52,17 @@ final class ResponseCache {
     /// else a new one, which is kept for `limit` unless it is an error.
     func answer(
         to key: Key, keptFor limit: Duration,
+        onHit: () -> Void = {},
         asking ask: @escaping @HubActor () async throws -> CallTool.Result
     ) async throws -> CallTool.Result {
         if let entry = entries[key], entry.expiration > .now {
             entries[key]?.lastUse = .now
+            onHit()
             countHit(of: key)
             return entry.result
         }
         if let request = requests[key], !request.isAbandoned {
+            onHit()
             countHit(of: key)
             return try await request.answer()
         }

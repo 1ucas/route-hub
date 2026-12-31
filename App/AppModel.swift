@@ -8,7 +8,7 @@ import ServiceManagement
 @Observable
 final class AppModel {
     enum Section: Hashable {
-        case controlCenter, mcps, settings
+        case controlCenter, mcps, usage, settings
     }
 
     var section = Section.controlCenter
@@ -73,6 +73,10 @@ final class AppModel {
     }
 
     func stop() async { await hub?.stop() }
+
+    func clearActivity() {
+        perform("Couldn’t clear history") { try await $0.clearActivity() }
+    }
 
     func restart() {
         Task { await hub?.start() }
