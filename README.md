@@ -13,12 +13,14 @@
 <p align="center">
   <a href="#build">Build it</a> ·
   <a href="#use">Use it</a> ·
+  <a href="#usage--activity">Usage &amp; Activity</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="ROADMAP.md">Roadmap</a>
 </p>
 
-RouteHub is a native macOS app that connects to each MCP once. Choose which MCPs Claude Code,
-Codex, OpenCode, Hermes and Cursor can use without signing in again or editing configs by hand.
+RouteHub is a native macOS app that shares one connection to each MCP across Claude Code,
+Codex, OpenCode, Hermes and Cursor. Sign in once, choose which agents can use each MCP,
+and see which tools they call, how long each call takes and where errors occur.
 
 [Download RouteHub for macOS 15+](https://github.com/1ucas/route-hub/releases/latest) · [Build from source](#build)
 
@@ -27,9 +29,11 @@ Codex, OpenCode, Hermes and Cursor can use without signing in again or editing c
 | | Without RouteHub | With RouteHub |
 | --- | --- | --- |
 | **Sign in** | To every MCP, again in every agent | Once per MCP |
-| **Set up** | A different JSON or TOML file for each agent | One switch per agent. You see the change first, and a backup is kept |
+| **Set up** | A different config file for each agent | One switch per agent. You see the change first, and a backup is kept |
 | **Connect** | Each session opens its own connections and starts its own local MCPs | Every session shares one connection to each MCP |
 | **Choose tools** | Manage each agent separately | Choose agents per MCP, then adjust individual tools under Advanced |
+| **Investigate calls** | Check each agent’s logs separately | Filter one timeline by agent, MCP or outcome |
+| **Compare usage** | Gather metrics from each client | See which tools run most often, take the longest or return the most tokens |
 | **Keep secrets** | Often in text files | In the Keychain, with a [signed build](#signing) |
 
 No paid plan, no account, no telemetry. It connects only to your MCPs and their sign-in servers.
@@ -96,6 +100,8 @@ Keep the path short. macOS limits the path of a socket to 103 bytes.
   see the change to the agent's config before it is made. Open sessions of the agent need a restart.
 - **MCPs** is where you add an MCP, sign in, and [choose which agents can use it](#agent-access).
   Expand **Advanced** to manage tools and [cache](#cache) settings.
+- **[Usage & Activity](#usage--activity)** (⌘3) shows calls that go through RouteHub.
+  Compare tools in **Usage** or look up individual calls in **Activity**.
 
 Direct MCPs in each agent’s user config appear as pills below its card. Click a pill to migrate that connection or reuse a matching hub connection under another name. Review the account and enabled tools when choosing an existing connection. New connections start with all agents allowed. To reuse an existing connection, make sure it allows the agent you’re migrating.
 
@@ -249,13 +255,22 @@ processes. Software running as your Mac user can choose a different connector ID
 
 ### Usage & Activity
 
-Open **Usage & Activity** with ⌘3. Filter by agent or MCP, then group **Usage** by MCP, agent
-or tool. Each completed attempt counts once, including blocked and cancelled calls. Only failures
-count toward the error rate. Durations include time spent waiting for discovery and cache hits.
+Press **⌘3** to open **Usage & Activity**. Both views share the same agent and MCP filters.
+Direct connections bypass RouteHub, so their calls don’t appear here.
 
-**Activity** lists the newest calls first. Filter by outcome to isolate cache hits, errors,
-blocked calls or cancellations. A cyan **Cache hit** means RouteHub reused an answer or shared
+**Usage** groups calls by MCP, agent or tool. To find a slow tool, select an MCP, group by
+**Tool** and compare average durations. Each completed attempt counts once, including blocked
+and cancelled calls. Only errors count toward the error rate. The average includes cache hits
+and time spent waiting for tool discovery.
+
+![Usage grouped by MCP with sample calls](screenshots/usage.jpg)
+
+**Activity** lists the newest calls first. Select **Error** in the outcome filter to see which
+agent called which tool and when it failed. Select **Blocked** to find calls RouteHub stopped
+before they reached the MCP. A cyan **Cache hit** means RouteHub reused an answer or shared
 an identical call already in progress.
+
+![Activity timeline with sample calls](screenshots/activity.jpg)
 
 Each MCP has room for its latest 1,000 calls across all agents. For example, four MCPs can keep
 4,000 calls. The next call to a full MCP replaces only its oldest record. There is no time limit.
@@ -264,9 +279,7 @@ History follows the MCP ID across restarts, even if you remove the connection an
 The trash button deletes saved history for every MCP, including calls hidden by filters. It leaves
 cached answers and the counters on the MCP page intact.
 
-![Usage grouped by MCP with sample calls](screenshots/usage.jpg)
-
-![Activity timeline with sample calls](screenshots/activity.jpg)
+#### How RouteHub counts tokens
 
 **Request tokens** count the tool name (including the MCP prefix) and arguments sent by the agent.
 **Response tokens** count the result returned to the agent, including structured data and error

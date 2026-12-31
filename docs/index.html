@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RouteHub: sign in to your MCPs once, use them in every coding agent</title>
-  <meta name="description" content="RouteHub is a native macOS app that shares your MCPs with Claude Code, Codex, OpenCode, Hermes and Cursor. Sign in once, choose which agents can use each MCP, and cache repeated calls.">
+  <meta name="description" content="Share MCPs across coding agents on macOS. Sign in once, choose which tools agents can use, and track calls, errors, cache hits and token counts on your Mac.">
   <meta name="author" content="Lucas Maciel">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#080813">
@@ -18,7 +18,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:url" content="https://1ucas.github.io/route-hub/">
   <meta property="og:title" content="Your MCPs just became amazing.">
-  <meta property="og:description" content="Sign in once. Choose which agents can use each MCP. Fine-tune tools and caching in Advanced.">
+  <meta property="og:description" content="Sign in once. Choose which agents can use each MCP. See which tools they call, how long calls take and which ones fail.">
   <meta property="og:image" content="https://1ucas.github.io/route-hub/images/og.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1280">
@@ -31,7 +31,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "RouteHub",
-    "description": "A native macOS app that connects to your MCPs once and shares them with every coding agent.",
+    "description": "A native macOS app for sharing MCP connections across coding agents, managing tool access and tracking tool calls locally.",
     "url": "https://1ucas.github.io/route-hub/",
     "image": "https://1ucas.github.io/route-hub/images/og.png",
     "applicationCategory": "DeveloperApplication",
@@ -168,13 +168,14 @@
       <h1>Your MCPs just became amazing.</h1>
       <div>
         <p class="pitch">Sign in once. Choose what each agent can use.</p>
-        <p>RouteHub is a native macOS app that shares your MCPs with Claude Code, Codex, OpenCode, Hermes and Cursor. No more repeated sign-ins or hand-edited configs.</p>
+        <p>RouteHub shares your MCPs across Claude Code, Codex, OpenCode, Hermes and Cursor. See which tools each agent calls, how long they take and which ones fail, all in one macOS app.</p>
       </div>
       <div>
         <ul class="perks">
           <li><b>Share one connection</b> per MCP</li>
           <li><b>Turn on only the tools</b> you want</li>
-          <li><b>Cache the answers</b> to repeated calls</li>
+          <li><b>Cache answers</b> to repeated calls</li>
+          <li><b>Track calls and tokens</b> on your Mac</li>
         </ul>
         <div class="actions">
           <a class="button main" href="https://github.com/1ucas/route-hub/releases/download/v0.4.0/RouteHub-0.4.0.dmg">Download for macOS 15+</a>
@@ -264,11 +265,11 @@
       </figure>
       <figure class="view view-usage">
         <img src="images/usage.webp" width="2000" height="1250" loading="lazy" alt="Usage grouped by MCP with example calls, errors, cache hits, durations and separate request and response token counts.">
-        <figcaption>Compare calls by agent, MCP or tool. RouteHub counts request and response tokens on your Mac, including cached replies. The sample totals measure MCP traffic and can differ from model billing.</figcaption>
+        <figcaption>Which tools take the longest or return the most tokens? Group by tool to compare average duration, cache hits and token counts. The sample above shows the same metrics by MCP.</figcaption>
       </figure>
       <figure class="view view-activity">
         <img src="images/activity.webp" width="2000" height="1250" loading="lazy" alt="Activity timeline showing sample calls, the agent and tool for each call, its outcome and duration.">
-        <figcaption>Filter calls by outcome. Cyan marks cache hits. RouteHub saves the latest 1,000 calls per MCP on this Mac across restarts. Clear history at any time. History excludes arguments and results.</figcaption>
+        <figcaption>Filter by <strong>Error</strong> to find the agent, tool and time of a failed call. Choose <strong>Blocked</strong> to see calls RouteHub stopped before they reached the MCP. Cyan marks cache hits.</figcaption>
       </figure>
       <figure class="view view-migrate">
         <img src="images/migrate-connection.webp" width="2000" height="1250" loading="lazy" alt="Migrating Cursor’s issues MCP to the existing Linear connection, with removal of the direct entry checked.">
@@ -289,6 +290,14 @@
         <div>
           <dt>Agents get only the tools you leave on</dt>
           <dd>Switch off an MCP for one agent or a tool for everyone. RouteHub updates tool lists and blocks new calls, even if an agent still has the old list. Direct connections outside RouteHub are separate.</dd>
+        </div>
+        <div>
+          <dt>Call history stays on your Mac</dt>
+          <dd>RouteHub saves the latest 1,000 calls per MCP across restarts. History excludes arguments, results and error messages. <strong>Clear History</strong> deletes the saved records for all agents and MCPs.</dd>
+        </div>
+        <div>
+          <dt>Token counts measure MCP traffic</dt>
+          <dd>RouteHub counts request and response tokens locally, including cached replies. Your agent may shorten results or use a different tokenizer, so these totals can differ from your provider’s bill.</dd>
         </div>
         <div>
           <dt>Cached answers stay in memory</dt>
