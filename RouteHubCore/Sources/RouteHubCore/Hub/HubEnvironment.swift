@@ -32,6 +32,7 @@ struct HubEnvironment: Sendable {
     var vault: CredentialVault
     var shellPath = ShellPath()
     var timing = HubTiming()
+    var measurementLimits = ActivityMeasurements.Limits()
     var openBrowser: @Sendable (URL) async -> Bool
     /// Fixed, because servers compare it with the address registered for the client ID.
     var redirectURI = Hub.redirectURI

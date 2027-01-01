@@ -178,7 +178,7 @@
           <li><b>Track calls and tokens</b> on your Mac</li>
         </ul>
         <div class="actions">
-          <a class="button main" href="https://github.com/1ucas/route-hub/releases/download/v0.4.0/RouteHub-0.4.0.dmg">Download for macOS 15+</a>
+          <a class="button main" href="https://github.com/1ucas/route-hub/releases/download/v0.4.1/RouteHub-0.4.1.dmg">Download for macOS 15+</a>
         </div>
       </div>
     </div>
@@ -265,7 +265,7 @@
       </figure>
       <figure class="view view-usage">
         <img src="images/usage.webp" width="2000" height="1250" loading="lazy" alt="Usage grouped by MCP with example calls, errors, cache hits, durations and separate request and response token counts.">
-        <figcaption>Which tools take the longest or return the most tokens? Group by tool to compare average duration, cache hits and token counts. The sample above shows the same metrics by MCP.</figcaption>
+        <figcaption>Which tools take the longest or return the most tokens? Group by tool to compare average duration, cache hits and token counts. Check <strong>Measured on</strong> to see how many calls contributed to each token total.</figcaption>
       </figure>
       <figure class="view view-activity">
         <img src="images/activity.webp" width="2000" height="1250" loading="lazy" alt="Activity timeline showing sample calls, the agent and tool for each call, its outcome and duration.">
@@ -294,6 +294,10 @@
         <div>
           <dt>Call history stays on your Mac</dt>
           <dd>RouteHub saves the latest 1,000 calls per MCP across restarts. History excludes arguments, results and error messages. <strong>Clear History</strong> deletes the saved records for all agents and MCPs.</dd>
+        </div>
+        <div>
+          <dt>Agents don’t wait for token counts</dt>
+          <dd>RouteHub counts tokens and saves history in the background. If the queue fills up or a reply is too large, the agent still gets the result. The call stays in your timeline without a token count.</dd>
         </div>
         <div>
           <dt>Token counts measure MCP traffic</dt>

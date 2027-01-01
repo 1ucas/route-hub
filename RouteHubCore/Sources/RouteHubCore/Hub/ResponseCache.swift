@@ -26,7 +26,15 @@ final class ResponseCache {
         var count = 500
     }
 
+    /// Counts have the same lifetime as the actual answer, including in-flight joins.
+    /// The cache treats omitted arguments and {} as equivalent, but their JSON differs.
+    @HubActor final class Measurements {
+        let omitted = TokenTicket()
+        let present = TokenTicket()
+    }
+
     private struct Entry {
+        let measurements: Measurements
         let result: CallTool.Result
         let summary: CachedAnswer
         let expiration: ContinuousClock.Instant
@@ -53,18 +61,22 @@ final class ResponseCache {
     func answer(
         to key: Key, keptFor limit: Duration,
         onHit: () -> Void = {},
+        onAnswer: (Measurements) -> Void = { _ in },
         asking ask: @escaping @HubActor () async throws -> CallTool.Result
     ) async throws -> CallTool.Result {
         if let entry = entries[key], entry.expiration > .now {
             entries[key]?.lastUse = .now
             onHit()
             countHit(of: key)
+            onAnswer(entry.measurements)
             return entry.result
         }
         if let request = requests[key], !request.isAbandoned {
             onHit()
             countHit(of: key)
-            return try await request.answer()
+            let result = try await request.answer()
+            onAnswer(request.measurements)
+            return result
         }
         let request = SharedRequest()
         requests[key] = request
@@ -77,7 +89,7 @@ final class ResponseCache {
                 if result.isError {
                     if isWanted { notify(.error(key.tool), about: key.mcp) }
                 } else if let summary = await Self.summary(of: result, for: key, limit: limit), isWanted {
-                    store(result, summary: summary, for: key, limit: limit)
+                    store(result, summary: summary, for: key, limit: limit, measurements: request.measurements)
                 }
                 return result
             } catch {
@@ -85,7 +97,9 @@ final class ResponseCache {
                 throw error
             }
         }
-        return try await request.answer()
+        let result = try await request.answer()
+        onAnswer(request.measurements)
+        return result
     }
 
     /// What is kept for an MCP, by tool, the newest first.
@@ -137,7 +151,8 @@ final class ResponseCache {
     }
 
     private func store(
-        _ result: CallTool.Result, summary: CachedAnswer, for key: Key, limit: Duration
+        _ result: CallTool.Result, summary: CachedAnswer, for key: Key, limit: Duration,
+        measurements: Measurements
     ) {
         guard summary.size <= capacity.answerSize else {
             return notify(.tooLarge(key.tool), about: key.mcp)
@@ -154,7 +169,7 @@ final class ResponseCache {
             self?.expire(key, id: summary.id)
         }
         entries[key] = Entry(
-            result: result, summary: summary, expiration: expiration, timer: timer, lastUse: .now)
+            measurements: measurements, result: result, summary: summary, expiration: expiration, timer: timer, lastUse: .now)
         size += summary.size
         while size > capacity.size || entries.count > capacity.count,
             let oldest = entries.min(by: { $0.value.lastUse < $1.value.lastUse })
@@ -195,6 +210,7 @@ final class ResponseCache {
 /// One call to an MCP, and everyone who waits for its answer.
 @HubActor
 private final class SharedRequest {
+    let measurements = ResponseCache.Measurements()
     private var callers: [UUID: CheckedContinuation<CallTool.Result, any Error>] = [:]
     private var task: Task<Void, Never>?
     /// Whether everyone who waited has cancelled, and so the call too.

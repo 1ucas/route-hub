@@ -72,7 +72,7 @@ public final class Hub {
     /// Loads the config, connects the MCPs and starts to accept agents. A failure is in the
     /// status, not thrown: the app stays open to show it.
     public func start() {
-        guard state != .running else { return }
+        guard state != .running, listener == nil else { return }
         do {
             try paths.createDataDirectory()
             definitions = try store.load()
@@ -84,7 +84,10 @@ public final class Hub {
                 }
                 Task { await self.accept(descriptor, agent: agent) }
             }
-            history = ActivityHistory(url: paths.activity)
+            history = ActivityHistory(url: paths.activity, limits: environment.measurementLimits) { [weak self] in
+                self?.publish()
+            }
+            Task.detached(priority: .utility) { _ = CL100K.shared }
             state = .running
             for definition in definitions.values where definition.isEnabled { connect(definition) }
         } catch {
@@ -95,10 +98,14 @@ public final class Hub {
 
     /// Disconnects the agents and ends every local MCP.
     public func stop() async {
+        guard state != .stopped else { return }
+        state = .stopped
+        let finishing = history
         history = nil
+        // Keep the listener lock until the last batch is safely on disk.
+        await finishing?.finish()
         listener?.stop()
         listener = nil
-        state = .stopped
         let sessions = sessions.values
         let upstreams = upstreams.values
         self.upstreams = [:]
@@ -362,13 +369,19 @@ public final class Hub {
             return .failure("The RouteHub session has ended.")
         }
         let start = ContinuousClock.now
-        func record(_ outcome: ToolActivity.Outcome, result: CallTool.Result? = nil, error: MCPError? = nil) async {
-            let counts = await TrafficTokens.measure(name: name, arguments: arguments, result: result, error: error)
+        var ticket: TokenTicket?
+        func record(_ outcome: ToolActivity.Outcome, result: CallTool.Result? = nil, error: MCPError? = nil) {
+            guard let history else { return }
             let event = ToolActivity(
                 agent: String((connection.name ?? "Unknown").prefix(100)), mcp: id,
                 tool: String(tool.prefix(256)), duration: start.duration(to: .now),
-                outcome: outcome, requestTokens: counts.request, responseTokens: counts.response)
-            history?.append(event)
+                outcome: outcome, requestTokens: ticket?.counts?.request, responseTokens: ticket?.counts?.response)
+            history.append(event)
+            if ticket?.counts == nil {
+                history.measurements.submit(event.id, ticket: ticket ?? TokenTicket()) {
+                    TrafficTokens(name: name, arguments: arguments, result: result, error: error)
+                }
+            }
             publish()
         }
         // Settings can change while waiting for initial discovery. Check again before cache
@@ -377,7 +390,7 @@ public final class Hub {
         guard upstreams[id] === upstream, let definition = definitions[id],
             definition.isEnabled(for: connection.agentID) else {
             let denied = CallTool.Result.failure("The MCP “\(id)” is unavailable to this agent in RouteHub. The tool was not called.")
-            await record(.blocked, result: denied)
+            record(.blocked, result: denied)
             return denied
         }
         // An agent can still have the list from before. The call reaches neither the cache nor the
@@ -386,7 +399,7 @@ public final class Hub {
             let denied = CallTool.Result.failure(
                 "The user turned off the tool “\(tool)” of the MCP “\(id)” in RouteHub, so it was not called. "
                     + "If you need it, ask the user to turn it on in RouteHub.")
-            await record(.blocked, result: denied)
+            record(.blocked, result: denied)
             return denied
         }
         do {
@@ -394,7 +407,10 @@ public final class Hub {
             let result: CallTool.Result
             if let limit = definition.cacheLimits[tool] {
                 let key = ResponseCache.Key(mcp: id, tool: tool, arguments: arguments)
-                result = try await cache.answer(to: key, keptFor: limit, onHit: { hit = true }) {
+                result = try await cache.answer(
+                    to: key, keptFor: limit, onHit: { hit = true },
+                    onAnswer: { ticket = arguments == nil ? $0.omitted : $0.present }
+                ) {
                     try await upstream.call(tool, arguments: arguments)
                 }
             } else {
@@ -403,10 +419,10 @@ public final class Hub {
                 result = try await upstream.call(tool, arguments: arguments)
             }
             // A cache hit still delivers a complete response to the agent.
-            await record(result.isError ? .error : (hit ? .cacheHit : .success), result: result)
+            record(result.isError ? .error : (hit ? .cacheHit : .success), result: result)
             return result
         } catch {
-            await record(error is CancellationError ? .cancelled : .error, error: error as? MCPError)
+            record(error is CancellationError ? .cancelled : .error, error: error as? MCPError)
             throw error
         }
     }
