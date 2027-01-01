@@ -1,12 +1,171 @@
 import Foundation
 import MCP
+import SQLite3
 import Testing
 
 @testable import RouteHubCore
 
 @Suite("Usage and activity")
 struct ActivityTests {
-    @Test func independentLimitsSurviveReload() throws {
+    @Test @HubActor func activityReaderDoesNotDisablePersistence() async throws {
+        let home = try TemporaryHome()
+        try home.paths.createDataDirectory()
+        let url = home.paths.activity
+        let event = ToolActivity(agent: "Codex", mcp: "local", tool: "echo", duration: .milliseconds(1),
+                                 outcome: .success, requestTokens: 2, responseTokens: 3)
+        let first = ActivityHistory(url: url)
+        first.append(event)
+        await first.finish()
+
+        let history = ActivityHistory(url: url)
+        var reader: OpaquePointer?
+        try #require(sqlite3_open_v2(url.path, &reader, SQLITE_OPEN_READONLY, nil) == SQLITE_OK)
+        defer { sqlite3_close(reader) }
+        try #require(sqlite3_exec(reader, "BEGIN; SELECT * FROM calls;", nil, nil, nil) == SQLITE_OK)
+        let next = ToolActivity(agent: "Codex", mcp: "local", tool: "next", duration: .milliseconds(1),
+                                outcome: .success, requestTokens: 4, responseTokens: 5)
+        history.append(next)
+        try await Task.sleep(for: .milliseconds(200))
+        try #require(sqlite3_exec(reader, "COMMIT", nil, nil, nil) == SQLITE_OK)
+        await history.finish()
+        #expect(history.problem == nil)
+        #expect(ActivityHistory(url: url).events == [event, next])
+    }
+
+    @Test @HubActor func admissionIsBoundedAndCacheFollowersShareWork() async throws {
+        let payload = TrafficTokens(name: "one__echo", arguments: nil, result: .text("ok"), error: nil)
+        var completed: [UUID] = []
+        let queue = ActivityMeasurements(
+            limits: .init(workers: 1, calls: 3, bytes: payload.size * 2)
+        ) { ids, _ in completed += ids }
+        let first = TokenTicket()
+        let second = TokenTicket()
+        let ids = (0..<5).map { _ in UUID() }
+        // The actor cannot run a completion until we yield. One job is running,
+        // another is queued, and the first limit reached here is the byte budget.
+        queue.submit(ids[0], ticket: first) { payload }
+        queue.submit(ids[1], ticket: second) { payload }
+        queue.submit(ids[2], ticket: TokenTicket()) { payload }
+        #expect(queue.pending == 2 && queue.bytes == 2 * payload.size)
+        queue.submit(ids[3], ticket: first) { Issue.record("duplicate payload"); return payload }
+        queue.submit(ids[4], ticket: first) { Issue.record("over capacity"); return payload }
+        #expect(queue.pending == 3 && queue.bytes == 2 * payload.size)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while queue.pending > 0 && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(completed == [ids[0], ids[3], ids[1]])
+        #expect(queue.pending == 0 && queue.bytes == 0)
+        #expect(first.counts?.response == second.counts?.response)
+        #expect(first.counts?.response != nil)
+    }
+
+    @Test @HubActor func releaseWaitingCapacityAndKeepSharedResults() {
+        let data = TrafficTokens(name: "one__echo", arguments: nil, result: .text("ok"), error: nil)
+        let second = TokenTicket()
+        let queue = ActivityMeasurements(limits: .init(workers: 1, calls: 3)) { _, _ in }
+        queue.submit(UUID(), ticket: TokenTicket()) { data }
+        let firstID = UUID(), secondID = UUID()
+        queue.submit(firstID, ticket: second) { data }
+        queue.submit(secondID, ticket: second) { data }
+        queue.forget(firstID)
+        #expect(second.pending == [secondID])
+        #expect(queue.pending == 2 && queue.bytes == 2 * data.size)
+        queue.forget(secondID)
+        #expect(queue.pending == 1 && queue.bytes == data.size && queue.uncompressedBytes == data.size)
+        queue.submit(UUID(), ticket: second) { data }
+        #expect(queue.pending == 2)
+    }
+
+    @Test @HubActor func compressionPreservesCountsAndBoundsRawWork() {
+        let payload = TrafficTokens(name: "one__echo", arguments: nil,
+                                    result: .text(String(repeating: "hello world ", count: 6_000)), error: nil)
+        var compressed = payload
+        compressed.compressResponse()
+        #expect(compressed.size < payload.size)
+        #expect(compressed.uncompressedSize == payload.size)
+        #expect(compressed.measure().response == payload.measure().response)
+        let limits = ActivityMeasurements.Limits(workers: 1, bytes: payload.size * 2, uncompressedBytes: payload.size * 2)
+        let queue = ActivityMeasurements(limits: limits) { _, _ in }
+        for _ in 0..<3 { queue.submit(UUID(), ticket: TokenTicket()) { payload } }
+        #expect(queue.pending == 2)
+        #expect(queue.bytes == payload.size + compressed.size)
+        #expect(queue.uncompressedBytes == 2 * payload.size)
+        let tiny = ActivityMeasurements(limits: .init(single: 4)) { _, _ in }
+        tiny.submit(UUID(), ticket: TokenTicket()) { payload }
+        #expect(tiny.pending == 0 && tiny.bytes == 0)
+    }
+
+    @Test func saturatedAnalyticsStillReturnsAndPersistsCalls() async throws {
+        let test = try await TestHub(measurementLimits: .init(bytes: 1))
+        try await test.hub.add(Fixture.definition("local"))
+        let agent = try await test.connectAgent()
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for n in 0..<40 {
+                group.addTask {
+                    let answer = try await agent.call("local__echo", String(n))
+                    #expect(answer.text == String(n))
+                }
+            }
+            try await group.waitForAll()
+        }
+        await test.hub.stop()
+        let rows = await ActivityHistory(url: test.paths.activity).events
+        #expect(rows.count == 40)
+        #expect(rows.allSatisfy { $0.outcome == .success && $0.requestTokens == nil && $0.responseTokens == nil })
+    }
+
+    @Test @HubActor func clearWhileBusyAndSaveNewCalls() async throws {
+        let home = try TemporaryHome()
+        try home.paths.createDataDirectory()
+        let url = home.paths.activity
+        let history = ActivityHistory(url: url, limits: .init(workers: 1))
+        func enqueue(_ tool: String) {
+            let event = ToolActivity(
+                agent: "Codex", mcp: "local", tool: tool, duration: .seconds(1),
+                outcome: .success, requestTokens: nil, responseTokens: nil)
+            history.append(event)
+            history.measurements.submit(event.id, ticket: TokenTicket()) {
+                TrafficTokens(name: tool, arguments: nil, result: .text("ok"), error: nil)
+            }
+        }
+        enqueue("running")
+        enqueue("waiting")
+        try history.clear()
+        #expect(history.measurements.pending == 1)
+        enqueue("after")
+        await history.finish()
+        let restored = ActivityHistory(url: url)
+        #expect(restored.events.map(\.tool) == ["after"])
+        #expect(restored.events.first?.responseTokens != nil)
+    }
+
+    @Test @HubActor func lateCountsPreserveCompletionOrder() async throws {
+        let home = try TemporaryHome()
+        try home.paths.createDataDirectory()
+        let url = home.paths.activity
+        let history = ActivityHistory(url: url)
+        let events = (0..<150).map { n in
+            ToolActivity(agent: "Codex", mcp: "local", tool: String(n), duration: .seconds(1),
+                         outcome: .success, requestTokens: nil, responseTokens: nil)
+        }
+        events.forEach(history.append)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline {
+            if ActivityHistory(url: url).events.count == events.count { break }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(ActivityHistory(url: url).events.count == events.count)
+        for event in events.reversed() {
+            history.measurements.submit(event.id, ticket: TokenTicket()) {
+                TrafficTokens(name: event.tool, arguments: nil, result: .text("ok"), error: nil)
+            }
+        }
+        await history.finish()
+        let restored = ActivityHistory(url: url)
+        #expect(restored.events.map(\.id) == events.map(\.id))
+        #expect(restored.events.allSatisfy { $0.requestTokens != nil && $0.responseTokens != nil })
+    }
+
+    @Test @HubActor func independentLimitsSurviveReload() async throws {
         let home = try TemporaryHome()
         try home.paths.createDataDirectory()
         let url = home.paths.activity
@@ -28,6 +187,7 @@ struct ActivityTests {
         history.append(extra)
         #expect(history.problem == nil)
         #expect(history.events == expected)
+        await history.finish()
         history = ActivityHistory(url: url)
         #expect(history.problem == nil)
         #expect(history.events == expected)
@@ -41,6 +201,7 @@ struct ActivityTests {
         try await test.hub.add(Fixture.definition("local"))
         let agent = try await test.connectAgent(as: .codex)
         _ = try await agent.call("local__echo", "private-payload")
+        try await waitUntilTrue("token counts arrive") { await test.hub.status.activity.allSatisfy { $0.responseTokens != nil } }
         let events = await test.hub.status.activity
         #expect(events.count == 1)
         await test.hub.stop()
@@ -60,7 +221,7 @@ struct ActivityTests {
         let next = try await cleared.connectAgent()
         _ = try await next.call("local__calls")
         await cleared.hub.stop()
-        #expect(ActivityHistory(url: file).events.map(\.tool) == ["calls"])
+        #expect(await ActivityHistory(url: file).events.map(\.tool) == ["calls"])
     }
 
     @Test func damagedHistoryDoesNotBlockCalls() async throws {
@@ -78,7 +239,7 @@ struct ActivityTests {
         #expect(await test.hub.status.activityProblem == nil)
         #expect(try await agent.call("local__calls").text == "2")
         await test.hub.stop()
-        #expect(ActivityHistory(url: home.paths.activity).events.count == 1)
+        #expect(await ActivityHistory(url: home.paths.activity).events.count == 1)
     }
 
     @Test func compactTokenCounts() {
@@ -103,6 +264,7 @@ struct ActivityTests {
         _ = try await agent.call("local__calls", "fail")
         try await test.hub.setEnabled(false, for: "calls", of: "local")
         _ = try await agent.call("local__calls", "private")
+        try await waitUntilTrue("token counts arrive") { await test.hub.status.activity.allSatisfy { $0.responseTokens != nil } }
         let events = await test.hub.status.activity
         #expect(events.map(\.outcome) == [.success, .cacheHit, .error, .blocked])
         #expect(events.map(\.cacheHit) == [false, true, false, false])
@@ -128,6 +290,7 @@ struct ActivityTests {
                 name: "local__calls", arguments: ["value": "report-usage"],
                 meta: ["usage": ["total_tokens": .int(total)]])
         }
+        try await waitUntilTrue("cached counts arrive") { await test.hub.status.activity.allSatisfy { $0.responseTokens != nil } }
         let summary = UsageSummary(await test.hub.status.activity)
         #expect(summary.cacheHits == 1)
         #expect(summary.requestTokens == 30 && summary.measuredRequests == 2)
@@ -151,16 +314,16 @@ struct ActivityTests {
     }
 
     @Test func localPayloads() async {
-        let counts = await TrafficTokens.measure(
-            name: "local__echo", arguments: ["value": "olá 👋"], result: .text("olá 👋"), error: nil)
+        let counts = TrafficTokens(
+            name: "local__echo", arguments: ["value": "olá 👋"], result: .text("olá 👋"), error: nil).measure()
         #expect(counts.request == 16 && counts.response == 15)
-        let structured = await TrafficTokens.measure(
-            name: "local__echo", arguments: nil, result: .init(structuredContent: ["x": 42]), error: nil)
+        let structured = TrafficTokens(
+            name: "local__echo", arguments: nil, result: .init(structuredContent: ["x": 42]), error: nil).measure()
         #expect(structured.response == 11)
-        let failure = await TrafficTokens.measure(
-            name: "local__echo", arguments: nil, result: .failure("failed"), error: nil)
+        let failure = TrafficTokens(
+            name: "local__echo", arguments: nil, result: .failure("failed"), error: nil).measure()
         #expect(failure.response == 17)
-        let cancelled = await TrafficTokens.measure(name: "local__echo", arguments: nil, result: nil, error: nil)
+        let cancelled = TrafficTokens(name: "local__echo", arguments: nil, result: nil, error: nil).measure()
         #expect(cancelled.request != nil && cancelled.response == nil)
     }
 

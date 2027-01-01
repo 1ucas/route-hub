@@ -19,8 +19,8 @@ public struct ToolActivity: Identifiable, Hashable, Sendable, Codable {
     public let duration: Duration
     public let outcome: Outcome
     public var cacheHit: Bool { outcome == .cacheHit }
-    public let requestTokens: Int?
-    public let responseTokens: Int?
+    public internal(set) var requestTokens: Int?
+    public internal(set) var responseTokens: Int?
 }
 
 public struct UsageSummary {

@@ -284,6 +284,7 @@ cached answers and the counters on the MCP page intact.
 **Request tokens** count the tool name (including the MCP prefix) and arguments sent by the agent.
 **Response tokens** count the result returned to the agent, including structured data and error
 messages. Each agent receives its own response, so a cache hit counts in both directions.
+RouteHub reuses the counts for identical cached replies.
 
 RouteHub uses the bundled [cl100k_base tokenizer](https://github.com/openai/tiktoken) on this Mac.
 It counts compact JSON with sorted keys and skips the JSON-RPC envelope and top-level `_meta`.
@@ -294,6 +295,25 @@ These numbers measure MCP traffic. An agent may shorten a result or use a model 
 tokenizer, so the totals can differ from the provider’s bill. Hover over an abbreviated count
 such as **20.0K** for the exact number. A dash means no measurement is available. Older calls
 remain in history without token counts, since RouteHub never saved their payloads there.
+
+#### When many calls finish together
+
+RouteHub loads the tokenizer at startup. Agents receive tool results without waiting for token
+counting or history writes. Two background workers count tokens, so a call can appear in
+**Activity** before its tokens appear in **Usage**. Check **Measured on** to see how many calls
+contributed to each total.
+
+If the queue fills up or a call is too large, RouteHub skips its token count. The agent still
+receives the result, and the call, duration and outcome still appear in history. Counting resumes
+automatically as space opens up.
+
+The queue holds up to 1,024 calls including work in progress. RouteHub can compress large replies
+in memory. The queue limits payloads to 128 MiB of stored data and 192 MiB before compression.
+Each request and response together can use up to 8 MiB before compression.
+
+RouteHub saves activity in batches and updates the original rows when counts arrive. On quit,
+it allows up to two seconds for token counting and saves the history even if some counts are
+missing. Clearing history discards queued measurements for the deleted calls.
 
 ## How it works
 

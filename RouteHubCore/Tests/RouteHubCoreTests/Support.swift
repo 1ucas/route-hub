@@ -54,6 +54,7 @@ struct TestHub {
 
     init(
         home: TemporaryHome? = nil, vault: CredentialVault = .memory(reason: "test"),
+        measurementLimits: ActivityMeasurements.Limits = .init(),
         timing: HubTiming = .test, redirectURI: URL = Hub.redirectURI,
         openBrowser: @escaping @Sendable (URL) async -> Bool = { _ in
             Issue.record("The browser was opened")
@@ -65,7 +66,7 @@ struct TestHub {
             paths: self.home.paths,
             environment: HubEnvironment(
                 vault: vault, shellPath: ShellPath(shell: URL(filePath: "/bin/sh")), timing: timing,
-                openBrowser: openBrowser, redirectURI: redirectURI,
+                measurementLimits: measurementLimits, openBrowser: openBrowser, redirectURI: redirectURI,
                 sessionConfiguration: { LoopbackHTTPS.sessionConfiguration }))
         await hub.start()
         try await #require(hub.status.state == .running)

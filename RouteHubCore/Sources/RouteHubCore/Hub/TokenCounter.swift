@@ -4,24 +4,46 @@ import MCP
 
 /// Count one agent-facing MCP exchange in a common encoding. The JSON-RPC envelope,
 /// progress tokens and vendor usage reports are outside the measured payload.
-enum TrafficTokens {
-    @concurrent static func measure(
-        name: String, arguments: [String: Value]?, result: CallTool.Result?, error: MCPError?
-    ) async -> (request: Int?, response: Int?) {
+struct TrafficTokens: Sendable {
+    typealias Counts = (request: Int?, response: Int?)
+    let request: Data?
+    private var response: Data?
+    private var originalSize: Int?
+
+    var uncompressedSize: Int { originalSize ?? size }
+
+    mutating func compressResponse() {
+        guard let response, response.count >= 64 << 10, originalSize == nil,
+            let smaller = try? (response as NSData).compressed(using: .lz4),
+            smaller.length < response.count
+        else { return }
+        originalSize = size
+        self.response = smaller as Data
+    }
+
+    var size: Int { (request?.count ?? 0) + (response?.count ?? 0) }
+
+    init(name: String, arguments: [String: Value]?, result: CallTool.Result?, error: MCPError?) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        func count(_ value: some Encodable) -> Int? {
-            guard let data = try? encoder.encode(value) else { return nil }
-            return CL100K.shared?.count(String(decoding: data, as: UTF8.self))
-        }
-
-        let request = count(CallTool.Parameters(name: name, arguments: arguments))
+        request = try? encoder.encode(CallTool.Parameters(name: name, arguments: arguments))
         if var result {
             result.meta = nil
-            return (request, count(result))
+            response = try? encoder.encode(result)
+        } else {
+            response = error.flatMap { try? encoder.encode($0) }
         }
-        if let error { return (request, count(error)) }
-        return (request, nil)
+    }
+
+    func measure() -> Counts {
+        func count(_ bytes: Data) -> Int? {
+            CL100K.shared?.count(String(decoding: bytes, as: UTF8.self))
+        }
+        if originalSize != nil, let response {
+            let raw = try? (response as NSData).decompressed(using: .lz4)
+            return (request.flatMap(count), raw.map { $0 as Data }.flatMap(count))
+        }
+        return (request.flatMap(count), response.flatMap(count))
     }
 }
 

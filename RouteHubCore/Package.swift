@@ -23,6 +23,7 @@ let package = Package(
             dependencies: [
                 "RouteHubIPC", .product(name: "MCP", package: "swift-sdk"), "Yams",
                 .product(name: "HeapModule", package: "swift-collections"),
+                .product(name: "DequeModule", package: "swift-collections"),
             ],
             resources: [.process("Resources")]
         ),
