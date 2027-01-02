@@ -56,10 +56,25 @@ public enum CacheNotice: Hashable, Sendable {
     public static let maximumAnswerSize = 8 << 20
 }
 
+/// Measurements belong to this running connection, never to the saved configuration.
+public struct ConnectionHealth: Hashable, Sendable {
+    public enum Issue: Hashable, Sendable {
+        case network, credentials, configuration, discovery, other
+    }
+
+    public internal(set) var lastConnected: Date?
+    public internal(set) var lastChecked: Date?
+    /// Round trip for the complete tool list, excluding setup and browser sign-in.
+    public internal(set) var latency: Duration?
+    public internal(set) var issue: Issue?
+    public internal(set) var isChecking = false
+}
+
 /// What the app shows about one MCP.
 public struct MCPStatus: Identifiable, Hashable, Sendable {
     public internal(set) var definition: MCPDefinition
     public let state: MCPState
+    public internal(set) var health = ConnectionHealth()
     /// The last error, until the MCP connects again.
     public let problem: String?
     /// True while the browser is open for a sign-in.

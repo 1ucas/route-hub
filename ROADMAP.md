@@ -93,7 +93,7 @@ An open question is how to show per-agent exceptions alongside the shared switch
 Check a connection and fix problems without starting an agent.
 
 - **MCP Playground** — Build an input form from a tool’s schema, run a test and inspect the result and timing. Confirm calls that could change data.
-- **Connection Health** — Show the last successful connection, latency and sign-in status. Run diagnostics to find and fix configuration, sign-in or tool discovery problems. After sleep or network changes, retry disconnected MCPs with increasing delays and prompt for sign-in when needed.
+- **Connection Health (on main, unreleased)** — Recheck connections manually or after wake and network changes. See the last successful connection, tool discovery latency and how to resolve connection or sign-in problems.
 - **Duplicate detection** — Flag direct connections that overlap with hub routes and compare accounts and settings before suggesting migration.
 - **Restore backups** — Preview the difference between an agent’s current config and a saved backup before restoring it.
 

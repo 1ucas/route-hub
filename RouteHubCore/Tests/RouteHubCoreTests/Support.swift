@@ -104,7 +104,7 @@ extension HubTiming {
     static let test = HubTiming(
         remoteConnect: .seconds(5), localConnect: .seconds(5), listTools: .seconds(5),
         ping: .milliseconds(500), signIn: .seconds(10), firstRetry: .milliseconds(50),
-        longestRetry: .milliseconds(200), stable: .seconds(30), settle: .seconds(5))
+        longestRetry: .milliseconds(200), networkSettle: .milliseconds(60), stable: .seconds(30), settle: .seconds(5))
 }
 
 /// An MCP client on the far side of a real connector, with pipes in place of its stdio.

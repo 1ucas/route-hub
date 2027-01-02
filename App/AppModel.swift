@@ -1,4 +1,5 @@
 import AppKit
+import Network
 import Observation
 import RouteHubCore
 import RouteHubIPC
@@ -37,6 +38,9 @@ final class AppModel {
 
     let paths = HubPaths.current()
     private var hub: Hub?
+    private let pathMonitor = NWPathMonitor()
+    private var receivedInitialPath = false
+    private var wakeObserver: NSObjectProtocol?
     private let configurator: AgentConfigurator
 
     struct Failure {
@@ -70,9 +74,32 @@ final class AppModel {
         }
         refreshAgents()
         await hub.start()
+        watchNetwork(hub)
     }
 
-    func stop() async { await hub?.stop() }
+    func stop() async {
+        pathMonitor.cancel()
+        if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
+        await hub?.stop()
+    }
+
+    // A path change can happen before the VPN has finished connecting.
+    private func watchNetwork(_ hub: Hub) {
+        pathMonitor.pathUpdateHandler = { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                // Startup already checks every MCP.
+                if self.receivedInitialPath { await hub.networkDidChange() }
+                self.receivedInitialPath = true
+            }
+        }
+        pathMonitor.start(queue: .main)
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { _ in
+            Task { await hub.networkDidChange() }
+        }
+    }
 
     func clearActivity() {
         perform("Couldn’t clear history") { try await $0.clearActivity() }
@@ -281,10 +308,18 @@ final class AppModel {
 
     // MARK: - App
 
-    /// Reads the configs of the agents, and tries the MCPs that failed, now.
+    func recheck(_ mcp: MCPStatus) {
+        perform("") { await $0.recheck(mcp.id) }
+    }
+
+    func recheckConnections() {
+        perform("") { await $0.recheckConnections() }
+    }
+
+    /// Refresh agent configs and verify even apparently healthy sessions.
     func refresh() {
         refreshAgents()
-        mcps.filter { $0.state == .failed }.forEach(reconnect)
+        recheckConnections()
     }
 
     /// Agents store the path of the app, so a copy that moves later stops working.

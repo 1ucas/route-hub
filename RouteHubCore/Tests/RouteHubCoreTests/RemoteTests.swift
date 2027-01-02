@@ -42,6 +42,8 @@ struct RemoteTests {
         try await test.hub.add(definition, secrets: ["X-API-Key": "wrong-key"])
         let status = try await test.wait(for: "remote", toBe: .failed)
         #expect(status.problem?.contains("401") == true)
+        #expect(status.health.issue == .credentials)
+        await test.hub.networkDidChange()
         let requests = server.snapshot.requests
         try await Task.sleep(for: .milliseconds(500))
         #expect(server.snapshot.requests == requests)
@@ -120,6 +122,143 @@ struct RemoteTests {
         #expect(server.snapshot.discoveries == 1)
         let agent = try await test.connectAgent()
         #expect(try await agent.call("remote__search").text == "found")
+        await test.hub.stop()
+    }
+
+    // MARK: Connection health
+
+    @Test("Rechecking preserves healthy sessions and replaces stale ones without calling tools")
+    func recheck() async throws {
+        let server = try await RemoteMCP(.open)
+        let test = try await TestHub()
+        try await test.hub.add(oauth("remote", server))
+        let initial = try await test.wait(for: "remote", toBe: .connected)
+        let sessions = server.snapshot.sessions
+        #expect(initial.health.lastConnected != nil)
+        #expect(initial.health.latency != nil)
+
+        await test.hub.recheckConnections()
+        try await waitUntilTrue("the live session was checked") {
+            try await test.status(of: "remote").health.lastChecked != initial.health.lastChecked
+        }
+        #expect(server.snapshot.sessions == sessions)
+        server.change { $0.sessions = [] }
+        await test.hub.recheck("remote")
+        try await waitUntilTrue("the expired session was replaced") {
+            try await test.status(of: "remote").health.lastConnected != initial.health.lastConnected
+        }
+        #expect(server.snapshot.sessions.count == 1)
+        #expect(server.snapshot.calls == 0)
+        #expect(try await test.status(of: "remote").callCount == 0)
+        await test.hub.stop()
+    }
+
+    @Test("Wake and path changes coalesce and skip local, disabled and signed-out MCPs")
+    func networkChanges() async throws {
+        let server = try await RemoteMCP(.open)
+        let locked = try await RemoteMCP(.oauth)
+        let test = try await TestHub()
+        try await test.hub.add(oauth("remote", server))
+        try await test.hub.add(oauth("locked", locked))
+        try await test.hub.add(Fixture.definition("local"))
+        var off = oauth("off", server)
+        off.isEnabled = false
+        try await test.hub.add(off)
+        try await test.wait(for: "remote", toBe: .connected)
+        try await test.wait(for: "locked", toBe: .needsSignIn)
+        let local = try await test.wait(for: "local", toBe: .connected)
+        let requests = locked.snapshot.requests
+        for _ in 0..<5 { await test.hub.networkDidChange() }
+        try await waitUntilTrue("automatic recheck") { server.snapshot.listings >= 2 }
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(server.snapshot.listings == 2)
+        #expect(locked.snapshot.requests == requests)
+        #expect(try await test.status(of: "off").state == .off)
+        #expect(try await test.status(of: "local").health == local.health)
+        await test.hub.stop()
+    }
+
+    @Test("Failed discovery stops after bounded retries and recovers on a path change")
+    func boundedRetries() async throws {
+        let server = try await RemoteMCP(.open)
+        server.change { $0.failListing = true }
+        var timing = HubTiming.test
+        timing.remoteRetries = 1
+        let test = try await TestHub(timing: timing)
+        try await test.hub.add(oauth("remote", server))
+        try await waitUntilTrue("one retry") { server.snapshot.listings >= 2 }
+        let status = try await test.wait(for: "remote", toBe: .failed)
+        #expect(status.health.issue == .discovery)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(server.snapshot.listings == 2)
+        server.change { $0.failListing = false }
+        await test.hub.networkDidChange()
+        let restored = try await test.wait(for: "remote", toBe: .connected)
+        #expect(restored.health.issue == nil)
+        await test.hub.stop()
+    }
+
+    @Test("Offline during a check preserves the last success and allows a manual retry")
+    func offlineCheck() async throws {
+        let server = try await RemoteMCP(.open)
+        var timing = HubTiming.test
+        timing.remoteRetries = 0
+        let test = try await TestHub(timing: timing)
+        try await test.hub.add(oauth("remote", server))
+        let initial = try await test.wait(for: "remote", toBe: .connected)
+        server.stop()
+        await test.hub.recheckConnections()
+        let failed = try await test.wait(for: "remote", toBe: .failed)
+        #expect(failed.health.issue == .network)
+        #expect(failed.health.lastChecked == initial.health.lastChecked)
+        let replacement = try await RemoteMCP(.open, port: server.port)
+        await test.hub.recheckConnections()
+        try await test.wait(for: "remote", toBe: .connected)
+        #expect(replacement.snapshot.listings == 1)
+        await test.hub.stop()
+    }
+
+    @Test("A check silently renews access and requests user action only after revocation")
+    func checkOAuth() async throws {
+        let server = try await RemoteMCP(.oauth)
+        let browser = Browser()
+        let test = try await TestHub(redirectURI: redirectURI(), openBrowser: browser.open)
+        try await test.hub.add(oauth("remote", server))
+        await test.hub.signIn("remote")
+        let initial = try await test.wait(for: "remote", toBe: .connected)
+        server.expireTokens()
+        await test.hub.networkDidChange()
+        try await waitUntilTrue("silent refresh") {
+            try await test.status(of: "remote").health.lastChecked != initial.health.lastChecked
+        }
+        #expect(server.snapshot.refreshes == 1)
+        server.revokeAccess()
+        await test.hub.recheckConnections()
+        try await test.wait(for: "remote", toBe: .needsSignIn)
+        #expect(browser.openedURLs.count == 1)
+        #expect(server.snapshot.calls == 0)
+        await test.hub.stop()
+    }
+
+    @Test("A temporary token endpoint outage keeps the saved sign-in")
+    func refreshOutage() async throws {
+        let server = try await RemoteMCP(.oauth)
+        let browser = Browser()
+        var timing = HubTiming.test
+        timing.remoteRetries = 0
+        let test = try await TestHub(timing: timing, redirectURI: redirectURI(), openBrowser: browser.open)
+        try await test.hub.add(oauth("remote", server))
+        await test.hub.signIn("remote")
+        try await test.wait(for: "remote", toBe: .connected)
+        server.expireTokens()
+        server.change { $0.refreshUnavailable = true }
+        await test.hub.recheckConnections()
+        let failed = try await test.wait(for: "remote", toBe: .failed)
+        #expect(failed.health.issue == .network)
+        server.change { $0.refreshUnavailable = false }
+        await test.hub.recheckConnections()
+        try await test.wait(for: "remote", toBe: .connected)
+        #expect(browser.openedURLs.count == 1)
         await test.hub.stop()
     }
 
@@ -284,6 +423,11 @@ struct RemoteTests {
         try await test.hub.add(oauth("second", second))
         await test.hub.signIn("first")
         try await waitUntilTrue("the browser is open") { ignoring.openedURLs.count == 1 }
+
+        await test.hub.recheckConnections()
+        await test.hub.networkDidChange()
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(try await test.status(of: "first").isSigningIn)
 
         // Starting another sign-in gives up on the first.
         await test.hub.signIn("second")

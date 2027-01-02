@@ -17,6 +17,7 @@ struct MCPDetail: View {
             header
             connection
             problem
+            if mcp.state != .off { health }
             agentAccess
             advanced
             if !mcp.errorOutput.isEmpty { output }
@@ -79,7 +80,7 @@ struct MCPDetail: View {
         .fixedSize()
     }
 
-    private var badge: String { mcp.state == .connected ? "Connected" : mcp.shortStatus.text }
+    private var badge: String { mcp.state == .connected && !mcp.health.isChecking ? "Connected" : mcp.shortStatus.text }
 
     @ViewBuilder private var nextStep: some View {
         if mcp.isSigningIn {
@@ -89,7 +90,7 @@ struct MCPDetail: View {
                 .buttonStyle(.link(.accent))
                 .help("Opens the browser to sign in")
         } else if mcp.state == .failed {
-            Button("Try again") { model.reconnect(mcp) }.buttonStyle(.link(.accent))
+            Button("Retry connection") { model.recheck(mcp) }.buttonStyle(.link(.accent))
         }
     }
 
@@ -135,6 +136,37 @@ struct MCPDetail: View {
                 .textSelection(.enabled)
         } else if mcp.state == .needsSignIn {
             Text("Connect to sign in once, in the browser. Agents with access share the connection.").noteStyle()
+        }
+    }
+
+    private var health: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Connection health").font(.system(size: 13, weight: .semibold)).foregroundStyle(.ink0)
+                Spacer()
+                if mcp.state == .connected {
+                    Button("Recheck") { model.recheck(mcp) }
+                        .buttonStyle(.link(.accent))
+                        .disabled(mcp.health.isChecking)
+                }
+            }
+            if let date = mcp.health.lastConnected {
+                fact("Last connected", date.formatted(date: .abbreviated, time: .standard))
+            }
+            if let date = mcp.health.lastChecked {
+                let timing = mcp.health.latency.map {
+                    $0 < .milliseconds(1) ? "<1 ms" : $0.formatted(.units(allowed: [.milliseconds], width: .abbreviated))
+                }
+                fact("Last tool list", date.formatted(date: .abbreviated, time: .standard))
+                if let timing { fact("Tool list latency", timing) }
+            } else {
+                Text("No successful check this session.").noteStyle()
+            }
+            if mcp.health.issue == .network {
+                Text("Check your network or VPN, then retry the connection.").noteStyle()
+            } else if mcp.health.issue == .discovery {
+                Text("Check the server’s tools/list support and your account permissions.").noteStyle()
+            }
         }
     }
 

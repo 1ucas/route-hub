@@ -317,7 +317,7 @@
         </div>
         <div>
           <dt>One MCP going down doesn't stop the others</dt>
-          <dd>RouteHub keeps trying to reconnect, with pauses of up to a minute.</dd>
+          <dd>RouteHub retries temporary failures while other MCPs stay available.</dd>
         </div>
         <div>
           <dt>A failed tool call is never repeated</dt>

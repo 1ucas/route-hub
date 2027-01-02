@@ -27,6 +27,12 @@ final class Upstream {
     /// Whether the first attempt to connect has ended, well or not.
     private(set) var hasSettled = false
 
+    private var health = ConnectionHealth()
+    private var isRemote: Bool {
+        if case .command = definition.connection { return false }
+        return true
+    }
+
     private var client: Client?
     private var loop: Task<Void, Never>?
     private let gate = SignInGate()
@@ -56,12 +62,29 @@ final class Upstream {
 
     var status: MCPStatus {
         MCPStatus(
-            definition: definition, state: state, problem: problem, isSigningIn: isSigningIn,
+            definition: definition, state: state, health: health, problem: problem, isSigningIn: isSigningIn,
             tools: tools.map(ToolSummary.init),
             callCount: callCount, errorOutput: errorOutput.lines)
     }
 
     // MARK: - Control
+
+    /// Verify a session without running a tool or tearing down a working connection.
+    func recheck(automatic: Bool) {
+        guard !isSigningIn, !health.isChecking, !automatic || isRemote else { return }
+        switch state {
+        case .failed:
+            if automatic && (health.issue == .configuration || health.issue == .credentials) { return }
+            start()
+        case .connected:
+            guard let client else { return }
+            health.isChecking = true
+            onChange()
+            if refresh == .idle { Task { await refreshTools(on: client) } }
+        case .off, .connecting, .needsSignIn:
+            break
+        }
+    }
 
     /// Connects, and keeps connecting. Replaces the current connection, if any.
     ///
@@ -69,6 +92,7 @@ final class Upstream {
     func start(signingIn: Bool = false) {
         let previous = loop
         previous?.cancel()
+        client = nil
         isSigningIn = signingIn
         update(.connecting)
         loop = Task {
@@ -82,6 +106,7 @@ final class Upstream {
     /// Disconnects and ends the process of a local MCP.
     func stop() async {
         loop?.cancel()
+        client = nil
         await endSignIn()
         await loop?.value
     }
@@ -93,6 +118,7 @@ final class Upstream {
         var failures = 0
         while !Task.isCancelled {
             if state != .connecting { update(.connecting, problem: problem) }
+            hasConnected = false
             let started = ContinuousClock.now
             let failure: UpstreamFailure
             do {
@@ -104,17 +130,20 @@ final class Upstream {
             // Replaced by a newer attempt, whose sign-in must not end here.
             guard !Task.isCancelled else { return }
             await endSignIn()
+            guard !Task.isCancelled else { return }
             hasSettled = true
             signingIn = false
             switch failure {
             case .needsSignIn(let detail):
                 return update(.needsSignIn, problem: detail)
-            case .permanent(let message):
-                return update(.failed, problem: message)
-            case .temporary(let message):
-                update(.failed, problem: message)
+            case .permanent(let message, let issue):
+                return update(.failed, problem: message, issue: issue)
+            case .temporary(let message, let issue):
+                update(.failed, problem: message, issue: issue)
             }
-            failures = ContinuousClock.now - started >= environment.timing.stable ? 1 : failures + 1
+            let stable = hasConnected && ContinuousClock.now - started >= environment.timing.stable
+            failures = stable ? 1 : failures + 1
+            if isRemote && failures > environment.timing.remoteRetries { return }
             try? await Task.sleep(for: environment.timing.retryDelay(afterFailures: failures))
         }
     }
@@ -235,9 +264,10 @@ final class Upstream {
         let client = Client(
             info: Hub.implementation,
             configuration: [usesHandshake ? .handshake : .automatic, .connectTimeout(timeout)])
-        await client.addNotificationHandler(for: ToolListChangedNotification.self) { [weak self] _ in
+        await client.addNotificationHandler(for: ToolListChangedNotification.self) { [weak self, weak client] _ in
+            guard let client else { return }
             // Not awaited: a slow listing must not delay the next notification.
-            Task { await self?.toolsDidChange() }
+            Task { await self?.refreshTools(on: client) }
         }
         // A process can end while one it started keeps the pipe open.
         let exitWatch = process.map { process in
@@ -253,16 +283,22 @@ final class Upstream {
                 try await afterConnecting()
                 // From here on, a change that arrives is not lost: it causes another listing.
                 refresh = .running
-                tools = try await listTools(of: client)
+                let listing = try await listTools(of: client)
+                try Task.checkCancellation()
                 await endSignIn()
+                try Task.checkCancellation()
                 self.client = client
+                tools = listing.tools
+                health.lastConnected = .now
+                health.lastChecked = .now
+                health.latency = listing.latency
                 hasConnected = true
                 hasSettled = true
                 update(.connected)
                 onToolsChange()
                 let isStale = refresh == .runningAndStale
                 refresh = .idle
-                if isStale { await toolsDidChange() }
+                if isStale { await refreshTools(on: client) }
                 try await client.waitUntilDisconnected()
             } catch {
                 refresh = .idle
@@ -270,6 +306,7 @@ final class Upstream {
                 await client.disconnect()
                 throw error
             }
+            refresh = .idle
             self.client = nil
             if process != nil { throw MCPError.connectionClosed }
         } onCancel: {
@@ -319,40 +356,76 @@ final class Upstream {
 
     // MARK: - Tools
 
-    private func listTools(of client: Client) async throws -> [Tool] {
+    private func listTools(of client: Client) async throws -> (tools: [Tool], latency: Duration?) {
         var timeout = environment.timing.listTools
         // Some servers ask for the sign-in here, and the user takes longer than a server.
         if isSigningIn { timeout += environment.timing.signIn }
-        return try await Client.withTimeout(timeout) {
-            var tools: [Tool] = []
-            var cursor: String?
-            var seen: Set<String> = []
-            repeat {
-                let page = try await client.listTools(cursor: cursor)
-                tools += page.tools
-                cursor = page.nextCursor
-                // A server that repeats a cursor would keep this going for ever.
-                if let cursor, !seen.insert(cursor).inserted { break }
-            } while cursor != nil
-            return tools
+        let started = ContinuousClock.now
+        let alreadyPresented = gate.didPresent
+        let result: [Tool]
+        do {
+            result = try await Client.withTimeout(timeout) {
+                var tools: [Tool] = []
+                var cursor: String?
+                var seen: Set<String> = []
+                repeat {
+                    let page = try await client.listTools(cursor: cursor)
+                    tools += page.tools
+                    cursor = page.nextCursor
+                    // A server that repeats a cursor would keep this going for ever.
+                    if let cursor, !seen.insert(cursor).inserted { break }
+                } while cursor != nil
+                return tools
+            }
+        } catch {
+            let failure = UpstreamFailure(error, connection: definition.connection)
+            if case .temporary(let message, .other) = failure {
+                throw UpstreamFailure.temporary("Couldn’t list tools. " + message, .discovery)
+            }
+            throw failure
         }
+        return (result, gate.didPresent && !alreadyPresented ? nil : ContinuousClock.now - started)
     }
 
     /// Lists the tools again. Notifications that arrive meanwhile cause one more listing.
-    private func toolsDidChange() async {
+    private func refreshTools(on client: Client) async {
         guard refresh == .idle else {
             refresh = .runningAndStale
             return
         }
-        defer { refresh = .idle }
+        guard client === self.client, state == .connected else { return }
+        defer {
+            if client === self.client { refresh = .idle }
+        }
         repeat {
             refresh = .running
-            guard let client else { return }
-            guard let tools = try? await listTools(of: client), client === self.client else { return }
-            if tools != self.tools {
-                self.tools = tools
+            do {
+                let listing = try await listTools(of: client)
+                guard client === self.client, state == .connected else { return }
+                health.lastChecked = .now
+                health.latency = listing.latency
+                health.isChecking = false
+                if listing.tools != tools {
+                    tools = listing.tools
+                    onToolsChange()
+                }
                 onChange()
-                onToolsChange()
+            } catch {
+                guard client === self.client, state == .connected, health.isChecking else { return }
+                switch UpstreamFailure(error, connection: definition.connection) {
+                case .needsSignIn(let detail):
+                    loop?.cancel()
+                    self.client = nil
+                    update(.needsSignIn, problem: detail)
+                case .permanent(let message, let issue):
+                    loop?.cancel()
+                    self.client = nil
+                    update(.failed, problem: message, issue: issue)
+                case .temporary:
+                    // A forgotten session needs a new handshake. Never replay a tool call.
+                    start()
+                }
+                return
             }
         } while refresh == .runningAndStale
     }
@@ -388,7 +461,7 @@ final class Upstream {
                 update(.needsSignIn, problem: detail)
             }
             return signInMessage
-        case .permanent(let message), .temporary(let message):
+        case .permanent(let message, _), .temporary(let message, _):
             if isCurrent { checkConnection(after: error, client: client) }
             return "The MCP “\(definition.id)” did not answer: \(redactor.redact(message)) "
                 + "The call was not repeated, because it may have taken effect."
@@ -428,7 +501,9 @@ final class Upstream {
 
     // MARK: - State
 
-    private func update(_ state: MCPState, problem: String? = nil) {
+    private func update(_ state: MCPState, problem: String? = nil, issue: ConnectionHealth.Issue? = nil) {
+        health.issue = issue
+        health.isChecking = false
         self.state = state
         self.problem = problem.map(redactor.redact)
         onChange()

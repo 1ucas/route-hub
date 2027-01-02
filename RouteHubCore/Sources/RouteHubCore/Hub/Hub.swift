@@ -24,6 +24,7 @@ public final class Hub {
     private var sessions: [UUID: AgentSession] = [:]
     private var history: ActivityHistory?
 
+    private var pendingCheck: Task<Void, Never>?
     private var listener: UnixSocketListener?
     private lazy var cache = ResponseCache { [weak self] in self?.publish() }
 
@@ -99,6 +100,8 @@ public final class Hub {
     /// Disconnects the agents and ends every local MCP.
     public func stop() async {
         guard state != .stopped else { return }
+        pendingCheck?.cancel()
+        pendingCheck = nil
         state = .stopped
         let finishing = history
         history = nil
@@ -196,6 +199,28 @@ public final class Hub {
         default: return false
         }
         return (try? await environment.vault.secrets(for: definition.id)) == settings.secrets
+    }
+
+    /// A wake and several path changes often arrive together. Let DNS and routes settle.
+    public func networkDidChange() {
+        guard state == .running else { return }
+        pendingCheck?.cancel()
+        pendingCheck = Task { [weak self, delay = environment.timing.networkSettle] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self else { return }
+            for upstream in upstreams.values { upstream.recheck(automatic: true) }
+        }
+    }
+
+    /// Verify live sessions too. A sleeping Mac can miss a session expiring.
+    public func recheckConnections() {
+        guard state == .running else { return }
+        pendingCheck?.cancel()
+        for upstream in upstreams.values { upstream.recheck(automatic: false) }
+    }
+
+    public func recheck(_ id: String) {
+        upstreams[id]?.recheck(automatic: false)
     }
 
     /// Connects again now, without opening the browser. Also cancels a sign-in.

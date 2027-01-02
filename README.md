@@ -169,6 +169,22 @@ It is off until you do. The page then shows the answers in the cache, and **Clea
 - **Answers are in memory only**, up to 64 MB or 500 answers for all MCPs together. The ones not used
   for longest go first, and an answer over 8 MB is not kept. All are gone when the app quits.
 
+### Connection health (on main, unreleased)
+
+After reconnecting your VPN, choose **Recheck connections** in the menu bar or MCPs page.
+**⌘R** also refreshes agent settings. For one MCP, open its details and click **Recheck** or
+**Retry connection**. The details show the last successful connection, the most recent successful
+tool listing and how long that listing took. These measurements stay in memory.
+
+RouteHub checks live sessions by asking for the tool list. It never runs a tool for a check.
+It can renew an OAuth token silently. If the server requires you to sign in again, click **Connect**.
+A server that checks authorization only on a tool call may still ask for sign-in on first use.
+
+After wake or a network path change, RouteHub waits three seconds for changes to settle and
+checks remote MCPs. It skips disabled MCPs, sign-ins and known credential or setup failures.
+There is no VPN polling. Some VPNs change only internal routes, so use the manual check if
+macOS reports no path change.
+
 ### Sign-in notifications
 
 Now and then an MCP needs a new sign-in, such as when its token can no longer be renewed. RouteHub
@@ -330,8 +346,9 @@ agent ──stdio──▶ routehub-connector ──Unix socket──▶ RouteHu
   connection and sign-in per MCP, including a single child process for a local MCP.
 - **Tools** appear as `<mcp>__<tool>`, such as `linear__list_issues`. Only tools are relayed: not
   resources, prompts, elicitation or progress.
-- **An MCP that is down** does not affect the others. The app tries again after 1 second, then
-  after longer pauses, up to a minute.
+- **An MCP that is down** does not affect the others. After a temporary remote failure, the app
+  retries after 1, 2 and 4 seconds, then waits for a wake, network change or manual check.
+  Local processes keep retrying with pauses of up to a minute.
 - **A tool call that fails is never repeated**, because it may have had an effect. The agent gets
   an error that says what to do.
 - **A repeated call to a cached tool** stops at the app, which answers it from memory. See
@@ -395,7 +412,7 @@ own network access.
 
 ## Known limits
 
-- A remote MCP that goes down while idle shows as connected until the next call.
+- A remote MCP that goes down while idle shows as connected until the next call or connection check.
 - Servers that neither register apps by themselves nor accept a public client ID are not supported.
 - Agents that set `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or another config location are not detected.
 
