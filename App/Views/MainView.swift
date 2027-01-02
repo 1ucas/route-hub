@@ -71,7 +71,7 @@ struct MainCommands: Commands {
                 .keyboardShortcut("2")
             Button("Usage & Activity") { model.section = .usage }
                 .keyboardShortcut("3")
-            Button("Refresh") { model.refresh() }
+            Button("Recheck connections and refresh agents") { model.refresh() }
                 .keyboardShortcut("r")
             Divider()
         }

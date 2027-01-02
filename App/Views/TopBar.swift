@@ -68,8 +68,8 @@ private struct TopBarActions: View {
             status
             Button { model.refresh() } label: { Icon(.Icons.refresh) }
                 .buttonStyle(IconButtonStyle())
-                .help("Check the agents, and try the MCPs that failed again")
-                .accessibilityLabel("Refresh")
+                .help("Recheck connections and refresh agents (⌘R)")
+                .accessibilityLabel("Recheck connections and refresh agents")
             Button { model.section = .settings } label: { Icon(.Icons.gear, size: 17) }
                 .buttonStyle(IconButtonStyle(isActive: model.section == .settings))
                 .help("Settings")

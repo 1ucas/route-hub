@@ -43,6 +43,7 @@ struct MenuBarContent: View {
             }
         }
         Divider()
+        Button("Recheck connections") { model.recheckConnections() }
         Button("Open RouteHub") { model.openWindow() }
         Button("Quit RouteHub") { NSApp.terminate(nil) }
             .keyboardShortcut("q")

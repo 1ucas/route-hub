@@ -124,6 +124,7 @@ final class RemoteMCP: Sendable {
         var access: Access
         var acceptsRegistration = true
         var acceptsRefresh = true
+        var refreshUnavailable = false
         var tokenLifetime = 3600
         /// Answers `server/discover` with the result of a failed tool call, as Xcode does.
         var misreadsDiscovery = false
@@ -136,6 +137,8 @@ final class RemoteMCP: Sendable {
         var calls = 0
         var requests = 0
         var discoveries = 0
+        var listings = 0
+        var failListing = false
     }
 
     private let state: Mutex<State>
@@ -221,6 +224,10 @@ final class RemoteMCP: Sendable {
         guard snapshot.sessions.contains(session) else { return .init(status: 404) }
         switch method {
         case "tools/list":
+            change { $0.listings += 1 }
+            if snapshot.failListing {
+                return .json(["jsonrpc": "2.0", "id": id, "error": ["code": -32603, "message": "Unavailable"]])
+            }
             return result(["tools": [["name": "search", "inputSchema": ["type": "object"]]]])
         case "tools/call":
             change { $0.calls += 1 }
@@ -273,6 +280,7 @@ final class RemoteMCP: Sendable {
 
     private func token(_ request: HTTPServer.Request) -> HTTPServer.Response {
         if request.form("grant_type") == "refresh_token" {
+            if snapshot.refreshUnavailable { return .json(["error": "temporarily_unavailable"], status: 503) }
             guard snapshot.acceptsRefresh else { return .json(["error": "invalid_grant"], status: 400) }
             change { $0.refreshes += 1 }
         } else {

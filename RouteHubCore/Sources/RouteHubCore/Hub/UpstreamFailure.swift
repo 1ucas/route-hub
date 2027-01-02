@@ -6,9 +6,9 @@ enum UpstreamFailure: Error {
     /// Only a sign-in in the browser helps. The detail says why the last one failed.
     case needsSignIn(detail: String?)
     /// Trying again gives the same result until the user changes something.
-    case permanent(String)
+    case permanent(String, ConnectionHealth.Issue = .configuration)
     /// Worth another try later.
-    case temporary(String)
+    case temporary(String, ConnectionHealth.Issue = .other)
 
     init(_ error: any Error, connection: MCPDefinition.Connection) {
         if let failure = error as? UpstreamFailure {
@@ -29,13 +29,20 @@ enum UpstreamFailure: Error {
                     detail: error.statusCode == 403 ? "This account has no access (HTTP 403)." : nil)
             } else {
                 // Not tried again: repeated failures can lock an account.
-                self = .permanent("The server rejected the credentials (HTTP \(error.statusCode)).")
+                self = .permanent(
+                    "The server rejected the credentials (HTTP \(error.statusCode)). Edit the MCP to check its headers.",
+                    .credentials)
             }
         case let error as HTTPStatusError where error.statusCode == 404 && !error.isSessionExpired:
             // Tried again: a server that is being deployed says this too.
-            self = .temporary("There is no MCP at this URL (HTTP 404).")
+            self = .temporary("There is no MCP at this URL (HTTP 404). Check the server address.", .configuration)
         case is CredentialRedirectError:
             self = .permanent(cause.localizedDescription)
+        case let error as URLError where [
+            .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed,
+            .networkConnectionLost, .timedOut, .dataNotAllowed,
+        ].contains(error.code):
+            self = .temporary(error.localizedDescription, .network)
         case is RequestTimeoutError:
             self = .temporary("The MCP did not answer in time.")
         case MCPError.connectionClosed:
@@ -47,9 +54,12 @@ enum UpstreamFailure: Error {
 
     private static func authorization(_ error: OAuthAuthorizationError) -> UpstreamFailure {
         switch error.code {
+        case .tokenRequestFailed where error.statusCode == nil || error.statusCode == 408
+            || error.statusCode == 429 || (error.statusCode ?? 0) >= 500:
+            .temporary("The sign-in server could not renew the token. Try again later.", .network)
         case .metadataUnavailable:
             // A network problem: it says nothing about the account.
-            .temporary("The sign-in server could not be reached.")
+            .temporary("The sign-in server could not be reached.", .network)
         case .registrationInformationRequired, .registrationRequestFailed,
             .registrationResponseInvalid:
             .needsSignIn(

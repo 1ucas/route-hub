@@ -63,6 +63,11 @@ struct MCPsView: View {
 
     private var list: some View {
         VStack(spacing: 4) {
+            if !model.mcps.isEmpty {
+                Button("Recheck connections") { model.recheckConnections() }
+                    .buttonStyle(.link(.accent))
+                    .padding(.bottom, 8)
+            }
             ForEach(model.mcps) { mcp in
                 MCPRow(mcp: mcp, isSelected: !isFormOpen && mcp.id == model.selectedMCP?.id) {
                     model.select(mcp.id)

@@ -16,6 +16,9 @@ struct HubTiming: Sendable {
     /// The first and the longest pause before connecting again.
     var firstRetry: Duration = .seconds(1)
     var longestRetry: Duration = .seconds(60)
+    /// Then wait for a network change, wake or an explicit retry.
+    var remoteRetries = 3
+    var networkSettle: Duration = .seconds(3)
     /// A connection that lasted this long starts the pauses over.
     var stable: Duration = .seconds(30)
     /// How long the first `tools/list` of an agent waits for MCPs still starting. Agents give

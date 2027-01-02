@@ -192,11 +192,19 @@ extension MCPStatus {
     /// The state in the few words that fit in a node.
     var shortStatus: (text: String, tone: Tone) {
         if isSigningIn { return ("Signing in…", .info) }
+        if health.isChecking { return ("Checking…", .info) }
         return switch state {
         case .connected: (enabledTools.count == 1 ? "1 tool" : "\(enabledTools.count) tools", .good)
         case .connecting: ("Connecting…", .neutral)
         case .needsSignIn: ("Sign-in needed", .warning)
-        case .failed: ("Not connected", .danger)
+        case .failed:
+            switch health.issue {
+            case .network: ("Unreachable", .warning)
+            case .configuration: ("Check setup", .danger)
+            case .credentials: ("Check credentials", .danger)
+            case .discovery: ("Can’t list tools", .danger)
+            default: ("Not connected", .danger)
+            }
         case .off: (definition.isEnabled ? "Not started" : "Off", .neutral)
         }
     }

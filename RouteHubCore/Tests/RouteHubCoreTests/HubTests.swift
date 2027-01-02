@@ -77,8 +77,11 @@ struct HubTests {
         #expect(try await agent.call("good__echo", "hi").text == "hi")
         #expect(ContinuousClock.now - started < .seconds(2))
 
-        let broken = try await waitUntil("broken has failed") {
-            await test.hub.status.mcps.first { $0.id == "broken" && $0.problem != nil }
+        // stderr arrives independently. During a retry the previous problem is still visible.
+        let broken = try await waitUntil("broken has failed and reported its error") {
+            await test.hub.status.mcps.first {
+                $0.id == "broken" && $0.state == .failed && !$0.errorOutput.isEmpty
+            }
         }
         #expect(broken.problem?.contains("status 7") == true)
         #expect(broken.errorOutput.contains("fixture: cannot start"))
